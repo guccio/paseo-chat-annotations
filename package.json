@@ -1,0 +1,25 @@
+{
+  "name": "paseo-chat-annotations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Select text in Paseo agent chats to attach comments, send with your next prompt, or ask in a new chat.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guccio/paseo-chat-annotations.git"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@getpaseo/client": "0.23.0",
+    "@getpaseo/plugin": "0.23.0",
+    "@getpaseo/protocol": "0.23.0",
+    "react": "^19.1.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12",
+    "zod": "4.6.7"
+  }
+}

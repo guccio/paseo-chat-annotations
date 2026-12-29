@@ -1,0 +1,14 @@
+{
+  "id": "chat-annotations",
+  "name": "Chat Annotations",
+  "description": "Select text in agent chats to attach comments, send with your next prompt, or ask in a new chat.",
+  "requirements": {
+    "paseo": ">=0.23.0"
+  },
+  "translations": {
+    "zh-CN": {
+      "name": "聊天注释",
+      "description": "在对话中选中文本以添加注释、随下一条消息发送或在新对话中提问。"
+    }
+  }
+}
