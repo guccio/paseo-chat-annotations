@@ -1,6 +1,6 @@
 # Phased Development & Review Plan (Finalized in Stage 0)
 
-Last updated: `2026-12-29` (Stage 0 complete).
+Last updated: `2026-12-29` (Stage 1 reviewed & accepted).
 
 ## 1. Collaboration Contract (Fast Execution + Flagship Review)
 
@@ -20,7 +20,7 @@ Last updated: `2026-12-29` (Stage 0 complete).
 | Stage | Goal | Status | Commit / Verified Evidence |
 | --- | --- | --- | --- |
 | 0 | Ruthless audit, `0.23.0` runtime/SDK verification, locked architecture & plan | `done` | `2026-12-29` — verified `@getpaseo/plugin@0.23.0`, `@getpaseo/client@0.23.0`, `app-dist`, `app.asar`; all 3 product decisions locked (A/A/A) |
-| 1 | Plugin scaffold, manifest, shared schemas, prompt formatter & unit tests | `pending` | — |
+| 1 | Plugin scaffold, manifest, shared schemas, prompt formatter & unit tests | `done` | `f20de65` + review fix `db2525b` — `npm run typecheck` exit 0, `npm test` 16/16 passed, no `"DOM"` in `tsconfig.json`, `annotations.host-info` verified vs `@getpaseo/plugin@0.23.0` `dist/rpc.js`, added `@types/node`/`@types/react`/`react-native` devDeps for Stages 2–5 |
 | 2 | Daemon JSON persistence (`server.dataDir`), RPC handlers, real Paseo `0.23.0` load test | `pending` | — |
 | 3 | Client core: i18n (`en`/`zh-CN`), host/agent directory, client store & composer attachment sync | `pending` | — |
 | 4 | Cross-platform RN composer pill & management popover (edit/delete/clear/Send now/Insert text) | `pending` | — |
@@ -66,7 +66,7 @@ Last updated: `2026-12-29` (Stage 0 complete).
 - **Inputs**: Stage 1 committed & reviewed; `docs/01` (§3.4).
 - **Allowed Files**:
   - `server/store.ts` (`AnnotationStore`: reads/writes `path.join(dataDir, "annotations.json")`, schema v1, serialized write queue, atomic temp-file + rename, corrupt-file backup & recovery, per-agent cap 50)
-  - `server/handlers.ts` (RPC handler implementations for `hostInfo`, `list`, `search`, `add`, `update`, `remove`, `clear`)
+  - `server/handlers.ts` (RPC handler implementations for `annotations.host-info`, `list`, `search`, `add`, `update`, `remove`, `clear`)
   - `index.server.ts` (async entry initializing `AnnotationStore(server.dataDir)`, registering all RPC handlers, registering non-blocking `agent.archive.after` cleanup hook, returning cleanup)
   - `index.client.tsx` (minimal valid stub returning `() => {}` so Paseo compiles both entries)
   - `tests/server-store.test.ts` (Vitest tests using `os.tmpdir()`: CRUD, persistence across re-open, concurrent write serialization, corrupt JSON backup & recovery, max-50 limit, archive pruning)
@@ -94,7 +94,7 @@ Last updated: `2026-12-29` (Stage 0 complete).
 - **Allowed Files**:
   - `client/locales/en.json`, `client/locales/zh-CN.json`
   - `client/messages.ts` (`defineTranslations`)
-  - `client/agent-directory.ts` (owns `client.paseo.agents.list({ subscribe: {} })` + `hostInfo` RPC; exposes `getHostId()`, `getAgent(agentId)`, `hasAgent(agentId)`, clean `dispose()`)
+  - `client/agent-directory.ts` (owns `client.paseo.agents.list({ subscribe: {} })` + `annotations.host-info` RPC; exposes `getHostId()`, `getAgent(agentId)`, `hasAgent(agentId)`, clean `dispose()`)
   - `client/annotation-store.ts` (reactive per-agent annotation cache synced with daemon RPCs, subscribable by React components via `useSyncExternalStore`)
   - `client/composer-sync.ts` (implements the zero-race composer attachment sync state machine: startup re-attach, edit via `removeAttachment`+`addAttachment` inside `mutatingKeys` guard, `present → absent` reconciliation to delete sent/dismissed items)
   - `index.client.tsx` (wires `addAttachmentSource`, `agentDirectory`, `annotationStore`, `composerSync`, and returns full cleanup)
