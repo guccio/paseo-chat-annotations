@@ -235,3 +235,38 @@ Last updated: `2026-12-29` (Stage 3 reviewed & accepted).
 ### Stage 9 *(Optional / Post-MVP)* — Paseo Plugin Registry Publication
 
 - **Scope**: `OVERVIEW.md`, `OVERVIEW.zh-CN.md` (plain facts, sentence case, zero `paseo plugin add` / `npm install` commands per `publishing.md`), `assets/icon.png`, English default `media` + `translations["zh-CN"].media` screenshots, `NOTICE.md` (if any MIT patterns/code attributed), `package.json` `files` audit, and PR to Paseo Plugin Registry.
+
+---
+
+## 4. Reusable Prompt Templates & Structured Commit Handoff
+
+Use these templates across execution (fast model) and review (flagship model) conversations so structured handoff metadata lives directly in Git commit messages without manual copy-paste relay.
+
+### 通用执行提示词模板（快速模型）
+
+```markdown
+请先阅读 AGENTS.md、docs/01-official-api-and-architecture.md 和 docs/02-phased-plan-and-workflow.md 中的 Stage <N> 规范。
+
+本次会话只执行 Stage <N>：
+- 严格只创建/修改 Stage <N>「Allowed Files」列出的文件，严禁越界、严禁提前做后续 Stage、严禁修改 ~/.paseo/plugins/ 下的受管目录。
+- 严格遵守 Stage <N> 的「Explicit Non-Goals & Forbidden Actions」以及 AGENTS.md 护栏。
+- 完成后亲自运行 Stage <N> 的全部「Objective Acceptance Checks」验收命令，全部通过后再提交。
+- 提交到 origin/main 时，必须在 git commit message 正文中包含结构化交接块（供下一轮评审直接读取，无需用户转发）：
+  - Verified: <逐条列出已跑命令与结果>
+  - Unverified: <列出未验证项，例如 GUI 目视检查；若无则写 none>
+  - Handoff / Deviations: <列出与计划的偏差、临时权衡或 Stage N+1 衔接点；若无则写 none>
+```
+
+### 通用评审提示词模板（旗舰模型）
+
+```markdown
+你是本仓库（paseo-chat-annotations）的旗舰评审者，现在只验收 Stage <N>。
+
+请按以下顺序完成评审：
+1. 阅读 AGENTS.md、docs/01-official-api-and-architecture.md 和 docs/02-phased-plan-and-workflow.md 中的 Stage <N> 规范。
+2. 运行 git log -n 5 与 git show <Stage N commit>：务必同时阅读 commit message 正文里的 Verified / Unverified / Handoff 交接块以及完整代码 diff。
+3. 严格核查：文件白名单、禁止事项、架构护栏（无 bundle 抓取、无 __reactFiber$、无 data-composer-input、tsconfig 无 "DOM"、RPC 显式 permissions、多 Host 隔离禁 module-level 单例、跨端安全、异步/快照竞态）。
+4. 亲自重跑 Stage <N> 全部客观验收命令，不轻信口头汇报；对于 Unverified 中的 GUI 检查项，若无法自动化验证，请明确列出需要我肉眼确认的清单。
+5. 小问题直接修复并立即 commit + push 到 origin/main；验收通过后更新 docs/02-phased-plan-and-workflow.md 状态表并 push。
+6. 最后直接给我一段可复制粘贴给快速模型执行的「Stage <N+1> 执行提示词」（保留 commit message 结构化交接块要求，并补充本轮评审发现的注意事项）。
+```
