@@ -78,7 +78,7 @@ Why pure Option A and pure Option B were both rejected during Stage 0 audit:
 
 Because all connected hosts' client plugin bundles execute inside the same desktop/browser window, every installation runs a strict ownership gate before showing any UI:
 
-1. **Know own `hostId`**: On client startup, call `annotations.hostInfo` RPC (which returns `server.host` = `{ id, label }`). Also subscribe to `client.paseo.agents.list({ subscribe: {} })` to maintain a live `Map<agentId, PaseoAgent>` of agents owned by this host (providing `workspaceId`, `provider`, `model`, `currentModeId`, `thinkingOptionId`).
+1. **Know own `hostId`**: On client startup, call `annotations.host-info` RPC (which returns `server.host` = `{ id, label }`; lowercase-hyphen required by `@getpaseo/plugin@0.23.0` `dist/rpc.js` `RPC_NAME = /^[a-z][a-z0-9._-]*$/`). Also subscribe to `client.paseo.agents.list({ subscribe: {} })` to maintain a live `Map<agentId, PaseoAgent>` of agents owned by this host (providing `workspaceId`, `provider`, `model`, `currentModeId`, `thinkingOptionId`).
 2. **Resolve DOM selection target (`client/web/target-resolver.ts`)** — ZERO `__reactFiber$`, ZERO `__r`:
    - Confirm selection anchor & focus are inside the same `[data-testid="agent-chat-scroll"]` container (and not inside editable inputs/composers or our own shadow root).
    - Walk up to nearest `[data-testid^="workspace-deck-entry-"]` → parse `serverId` and `workspaceId` (split on the first `:` after the prefix `workspace-deck-entry-`).
@@ -133,8 +133,8 @@ Because all connected hosts' client plugin bundles execute inside the same deskt
     updatedAt: number;
   }
   ```
-- **RPC Contracts & Explicit Permissions (`shared/rpc.ts`)**:
-  - `annotations.hostInfo` — `permissions: ["workspace.read"]` — returns `{ hostId, hostLabel }`.
+- **RPC Contracts & Explicit Permissions (`shared/rpc.ts`)** *(all method names lowercase `/^[a-z][a-z0-9._-]*$/` per `@getpaseo/plugin@0.23.0` `dist/rpc.js`)*:
+  - `annotations.host-info` — `permissions: ["workspace.read"]` — returns `{ hostId, hostLabel }`.
   - `annotations.list` — `permissions: ["workspace.read"]` — input `{ agentId?: string }` → returns `{ annotations }`.
   - `annotations.search` — `permissions: ["workspace.read"]` — conforms to `PluginAttachmentSearchPayloadSchema` for `defineAttachmentSource`.
   - `annotations.add` — `permissions: ["workspace.write"]` — adds one annotation, returns `{ annotation, annotations }`.
