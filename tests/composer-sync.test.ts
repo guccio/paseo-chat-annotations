@@ -324,10 +324,14 @@ describe("ComposerSyncController", () => {
     expect(mock.items.map((x) => x.item.identifier)).toEqual(["#1", "#2"]);
 
     // Dismiss chip #1 with `×`
+    const addCallsBeforeDismiss = mock.addCalls.length;
     mock.dismissChip("a1");
     sync.reconcile("agent-1", mock.composer);
-    // Repeated reconcile before RPC resolves must not double-fire remove.
+    // Repeated reconcile before RPC resolves must neither double-fire remove
+    // nor resurrect the dismissed chip into the composer.
     sync.reconcile("agent-1", mock.composer);
+    expect(mock.addCalls.length).toBe(addCallsBeforeDismiss);
+    expect(mock.items.map((x) => x.item.id)).toEqual(["a2"]);
 
     await vi.waitFor(() => {
       expect(store.getByAgent("agent-1").map((a) => a.id)).toEqual(["a2"]);
@@ -383,6 +387,205 @@ describe("ComposerSyncController", () => {
     await vi.waitFor(() => {
       expect(calls.filter((c) => c.name === "annotations.remove")).toHaveLength(1);
     });
+
+    sync.dispose();
+    store.dispose();
+  });
+
+  it("survives an intermediate absent snapshot during immutable edit without deleting or duplicating calls", async () => {
+    const a1 = makeAnnotation({ id: "a1", comment: "Old comment" });
+    const { rpc, calls } = createFakeRpc([a1]);
+    const store = new AnnotationStore({ rpc });
+    const mock = createMockComposer({ live: false });
+
+    // Hold a fixed immutable snapshot reference until the simulated host commits.
+    let publishedSnapshot = mock.snapshot();
+
+    const sync = new ComposerSyncController({
+      store,
+      getHostId: () => "host-a",
+      resolveComposer: () => publishedSnapshot,
+    });
+
+    // Cold load: attaches a1 against empty immutable snapshot.
+    await store.loadAll();
+    expect(mock.addCalls).toHaveLength(1);
+
+    // Repeated reconcile with the same stale empty snapshot must NOT re-emit addAttachment.
+    sync.reconcile("agent-1", publishedSnapshot);
+    expect(mock.addCalls).toHaveLength(1);
+
+    // Host delivers snapshot containing a1 ("Old comment") -> confirmed synced.
+    publishedSnapshot = mock.snapshot();
+    sync.reconcile("agent-1", publishedSnapshot);
+    expect(mock.addCalls).toHaveLength(1);
+    expect(mock.removeCalls).toHaveLength(0);
+
+    // User edits a1 while publishedSnapshot still holds "Old comment".
+    const staleOldSnapshot = publishedSnapshot;
+    await store.update({
+      agentId: "agent-1",
+      id: "a1",
+      comment: "New comment",
+    });
+    expect(mock.removeCalls).toHaveLength(1);
+    expect(mock.addCalls).toHaveLength(2);
+    expect(mock.addCalls[1]?.item.title).toBe("New comment");
+
+    // 1) Stale old snapshot reconciled again before host updates -> NO duplicate remove/add!
+    sync.reconcile("agent-1", staleOldSnapshot);
+    expect(mock.removeCalls).toHaveLength(1);
+    expect(mock.addCalls).toHaveLength(2);
+    expect(calls.filter((c) => c.name === "annotations.remove")).toHaveLength(0);
+
+    // 2) Intermediate absent snapshot (between removeAttachment and addAttachment) ->
+    //    MUST NOT treat absent as user deletion and MUST NOT re-emit addAttachment!
+    const intermediateAbsentSnapshot: PluginComposer = {
+      ...staleOldSnapshot,
+      attachments: [],
+    };
+    sync.reconcile("agent-1", intermediateAbsentSnapshot);
+    expect(calls.filter((c) => c.name === "annotations.remove")).toHaveLength(0);
+    expect(mock.addCalls).toHaveLength(2);
+    expect(store.getByAgent("agent-1")).toHaveLength(1);
+
+    // 3) Final converged snapshot arrives with "New comment" -> re-confirmed synced.
+    publishedSnapshot = mock.snapshot();
+    sync.reconcile("agent-1", publishedSnapshot);
+    expect(calls.filter((c) => c.name === "annotations.remove")).toHaveLength(0);
+    expect(mock.removeCalls).toHaveLength(1);
+    expect(mock.addCalls).toHaveLength(2);
+
+    // 4) Subsequent genuine user dismissal (present -> absent) DOES trigger remove RPC.
+    mock.clearChips();
+    publishedSnapshot = mock.snapshot();
+    sync.reconcile("agent-1", publishedSnapshot);
+    await vi.waitFor(() => {
+      expect(calls.filter((c) => c.name === "annotations.remove")).toHaveLength(1);
+    });
+
+    sync.dispose();
+    store.dispose();
+  });
+
+  it("does not duplicate removeAttachment on stale immutable snapshots after store.clear()", async () => {
+    const a1 = makeAnnotation({ id: "a1", comment: "Will clear" });
+    const { rpc } = createFakeRpc([a1]);
+    const store = new AnnotationStore({ rpc });
+    const mock = createMockComposer({ live: false });
+
+    let publishedSnapshot = mock.snapshot();
+    const sync = new ComposerSyncController({
+      store,
+      getHostId: () => "host-a",
+      resolveComposer: () => publishedSnapshot,
+    });
+
+    await store.loadAll();
+    publishedSnapshot = mock.snapshot();
+    sync.reconcile("agent-1", publishedSnapshot);
+
+    const staleWithChip = publishedSnapshot;
+    await store.clear("agent-1");
+    expect(mock.removeCalls).toHaveLength(1);
+
+    // Reconcile again with the same stale snapshot before host drops the chip.
+    sync.reconcile("agent-1", staleWithChip);
+    expect(mock.removeCalls).toHaveLength(1);
+
+    // Once host delivers empty snapshot, pending remove settles cleanly.
+    publishedSnapshot = mock.snapshot();
+    sync.reconcile("agent-1", publishedSnapshot);
+    expect(mock.removeCalls).toHaveLength(1);
+
+    sync.dispose();
+    store.dispose();
+  });
+
+  it("removes an orphaned pending add if store.clear() runs before the first snapshot settles", async () => {
+    const { rpc } = createFakeRpc();
+    const store = new AnnotationStore({ rpc });
+    const mock = createMockComposer({ live: false });
+
+    const staleEmptySnapshot = mock.snapshot();
+    const sync = new ComposerSyncController({
+      store,
+      getHostId: () => "host-a",
+      resolveComposer: () => staleEmptySnapshot,
+    });
+
+    await store.loadAll();
+    const added = await store.add({
+      agentId: "agent-1",
+      workspaceId: "ws-1",
+      role: "assistant",
+      quote: "ephemeral",
+      comment: "will be cleared immediately",
+    });
+    expect(mock.addCalls).toHaveLength(1);
+    expect(mock.items).toHaveLength(1);
+
+    // Clear before host ever emitted a snapshot containing the added chip.
+    await store.clear("agent-1");
+    expect(mock.removeCalls).toEqual([
+      { sourceId: ATTACHMENT_SOURCE_ID, itemId: added.id },
+    ]);
+    expect(mock.items).toHaveLength(0);
+
+    sync.dispose();
+    store.dispose();
+  });
+
+  it("handles a second edit before the first immutable edit snapshot converges", async () => {
+    const a1 = makeAnnotation({ id: "a1", comment: "v1" });
+    const { rpc, calls } = createFakeRpc([a1]);
+    const store = new AnnotationStore({ rpc });
+    const mock = createMockComposer({ live: false });
+
+    let publishedSnapshot = mock.snapshot();
+    const sync = new ComposerSyncController({
+      store,
+      getHostId: () => "host-a",
+      resolveComposer: () => publishedSnapshot,
+    });
+
+    await store.loadAll();
+    publishedSnapshot = mock.snapshot();
+    sync.reconcile("agent-1", publishedSnapshot);
+
+    // Edit 1: v1 -> v2 (publishedSnapshot still has v1)
+    await store.update({ agentId: "agent-1", id: "a1", comment: "v2" });
+    expect(mock.items[0]?.item.title).toBe("v2");
+
+    // Edit 2: v2 -> v3 BEFORE host emits v2 snapshot
+    await store.update({ agentId: "agent-1", id: "a1", comment: "v3" });
+    expect(mock.items[0]?.item.title).toBe("v3");
+    expect(calls.filter((c) => c.name === "annotations.remove")).toHaveLength(0);
+
+    // Late v2 snapshot arrives -> must NOT delete or re-emit!
+    const lateV2Snapshot: PluginComposer = {
+      ...publishedSnapshot,
+      attachments: [
+        {
+          sourceId: ATTACHMENT_SOURCE_ID,
+          item: {
+            ...mock.items[0]!.item,
+            title: "v2",
+          },
+        },
+      ],
+    };
+    const addsBeforeLate = mock.addCalls.length;
+    const removesBeforeLate = mock.removeCalls.length;
+    sync.reconcile("agent-1", lateV2Snapshot);
+    expect(mock.addCalls.length).toBe(addsBeforeLate);
+    expect(mock.removeCalls.length).toBe(removesBeforeLate);
+
+    // Converged v3 snapshot arrives -> settles cleanly.
+    publishedSnapshot = mock.snapshot();
+    sync.reconcile("agent-1", publishedSnapshot);
+    expect(mock.addCalls.length).toBe(addsBeforeLate);
+    expect(mock.removeCalls.length).toBe(removesBeforeLate);
 
     sync.dispose();
     store.dispose();
@@ -493,6 +696,45 @@ describe("AnnotationStore snapshot stability", () => {
     await store.loadAgent("agent-1");
     expect(store.getByAgent("agent-1")).toBe(first);
     expect(store.getVersion()).toBe(versionAfterFirst);
+
+    store.dispose();
+  });
+
+  it("does not abort loadAgent(agent-1) when an unrelated agent mutates concurrently", async () => {
+    const a1 = makeAnnotation({ id: "a1", agentId: "agent-1" });
+    const { rpc: baseRpc } = createFakeRpc([a1]);
+    let resolveAgent1List!: () => void;
+
+    const delayedRpc: PluginClientContext["rpc"] = async (contract, input) => {
+      if (
+        contract.name === "annotations.list" &&
+        (input as { agentId?: string }).agentId === "agent-1"
+      ) {
+        await new Promise<void>((resolve) => {
+          resolveAgent1List = resolve;
+        });
+      }
+      return baseRpc(contract, input);
+    };
+
+    const store = new AnnotationStore({ rpc: delayedRpc });
+    const loadPromise = store.loadAgent("agent-1");
+
+    await store.add({
+      agentId: "agent-2",
+      workspaceId: "ws-2",
+      role: "assistant",
+      quote: "Other agent quote",
+      comment: "Other agent note",
+    });
+
+    resolveAgent1List();
+    await loadPromise;
+
+    expect(store.isLoaded("agent-1")).toBe(true);
+    expect(store.getByAgent("agent-1").map((a) => a.id)).toEqual(["a1"]);
+    expect(store.isLoaded("agent-2")).toBe(true);
+    expect(store.getByAgent("agent-2")).toHaveLength(1);
 
     store.dispose();
   });

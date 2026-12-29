@@ -71,16 +71,12 @@ export class AnnotationStore {
 
   async loadAgent(agentId: string): Promise<readonly Annotation[]> {
     const startAgentRev = this.getAgentRevision(agentId);
-    const startGlobalRev = this.globalRevision;
     const { annotations } = await this.rpc(annotationsListRpc, { agentId });
     if (this.disposed) {
       return EMPTY_ANNOTATIONS;
     }
-    // Avoid clobbering newer local mutation results with a stale read.
-    if (
-      this.getAgentRevision(agentId) !== startAgentRev ||
-      this.globalRevision !== startGlobalRev
-    ) {
+    // Avoid clobbering newer local mutation results for this agent with a stale read.
+    if (this.getAgentRevision(agentId) !== startAgentRev) {
       return this.getByAgent(agentId);
     }
 
@@ -136,6 +132,7 @@ export class AnnotationStore {
     const { annotation, annotations } = await this.rpc(annotationsAddRpc, input);
     if (!this.disposed) {
       this.bumpRevision(input.agentId);
+      this.loadedAgents.add(input.agentId);
       this.setAgentAnnotations(input.agentId, annotations);
     }
     return annotation;
@@ -149,6 +146,7 @@ export class AnnotationStore {
     );
     if (!this.disposed) {
       this.bumpRevision(input.agentId);
+      this.loadedAgents.add(input.agentId);
       this.setAgentAnnotations(input.agentId, annotations);
     }
     return annotation;
@@ -162,6 +160,7 @@ export class AnnotationStore {
     const { annotations } = await this.rpc(annotationsRemoveRpc, input);
     if (!this.disposed) {
       this.bumpRevision(input.agentId);
+      this.loadedAgents.add(input.agentId);
       this.setAgentAnnotations(input.agentId, annotations);
     }
     return this.getByAgent(input.agentId);
@@ -172,6 +171,7 @@ export class AnnotationStore {
     const { annotations } = await this.rpc(annotationsClearRpc, { agentId });
     if (!this.disposed) {
       this.bumpRevision(agentId);
+      this.loadedAgents.add(agentId);
       this.setAgentAnnotations(agentId, annotations);
     }
   }
