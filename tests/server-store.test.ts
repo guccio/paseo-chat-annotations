@@ -316,6 +316,48 @@ describe("server/store AnnotationStore", () => {
     expect(await store.search("中文")).toHaveLength(1);
     expect(await store.search("no-match-xyz")).toEqual([]);
   });
+
+  it("recovers load() after a transient read failure instead of poisoning loadPromise", async () => {
+    const dir = await makeTempDir();
+    const store = new AnnotationStore(dir);
+
+    const readErr = Object.assign(new Error("transient eacces"), {
+      code: "EACCES",
+    });
+    vi.spyOn(fs, "readFile").mockRejectedValueOnce(readErr);
+
+    await expect(store.load()).rejects.toThrow("transient eacces");
+
+    // Next load should retry cleanly rather than returning the stale rejected promise
+    await expect(store.load()).resolves.toBeUndefined();
+    expect(await store.list()).toEqual([]);
+  });
+
+  it("retries atomic rename on transient Windows EPERM/EBUSY errors", async () => {
+    const dir = await makeTempDir();
+    const store = new AnnotationStore(dir);
+    const realRename = fs.rename.bind(fs);
+
+    let failedOnce = false;
+    vi.spyOn(fs, "rename").mockImplementation(async (oldPath, newPath) => {
+      if (!failedOnce) {
+        failedOnce = true;
+        throw Object.assign(new Error("file locked"), { code: "EPERM" });
+      }
+      return realRename(oldPath, newPath);
+    });
+
+    const added = await store.add({
+      agentId: "agent-win",
+      workspaceId: "ws-1",
+      role: "assistant",
+      quote: "Windows atomic rename",
+      comment: "",
+    });
+    expect(added.annotations).toHaveLength(1);
+    expect(failedOnce).toBe(true);
+    expect(await fs.readdir(dir)).toEqual(["annotations.json"]);
+  });
 });
 
 describe("server/handlers", () => {

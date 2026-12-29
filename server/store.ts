@@ -71,6 +71,35 @@ function isEnoentError(error: unknown): boolean {
   );
 }
 
+const RENAME_RETRY_DELAYS_MS = [25, 50, 100] as const;
+
+function isTransientRenameError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return false;
+  }
+  const code = (error as { code?: unknown }).code;
+  return code === "EPERM" || code === "EACCES" || code === "EBUSY";
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await fs.rename(from, to);
+      return;
+    } catch (error) {
+      const delay = RENAME_RETRY_DELAYS_MS[attempt];
+      if (delay === undefined || !isTransientRenameError(error)) {
+        throw error;
+      }
+      await sleep(delay);
+    }
+  }
+}
+
 export interface UpdateAnnotationInput {
   agentId: string;
   id: string;
@@ -106,7 +135,10 @@ export class AnnotationStore {
 
   load(): Promise<void> {
     if (this.loadPromise === null) {
-      this.loadPromise = this.loadFromDisk();
+      this.loadPromise = this.loadFromDisk().catch((error) => {
+        this.loadPromise = null;
+        throw error;
+      });
     }
     return this.loadPromise;
   }
@@ -377,7 +409,7 @@ export class AnnotationStore {
 
     try {
       await fs.writeFile(tempPath, payload, "utf8");
-      await fs.rename(tempPath, this.filePath);
+      await renameWithRetry(tempPath, this.filePath);
     } catch (error) {
       await fs.rm(tempPath, { force: true }).catch(() => undefined);
       throw error;
