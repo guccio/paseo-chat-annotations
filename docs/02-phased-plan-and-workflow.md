@@ -1,6 +1,6 @@
 # Phased Development & Review Plan (Finalized in Stage 0)
 
-Last updated: `2026-12-29` (Stage 2 reviewed & accepted).
+Last updated: `2026-12-29` (Stage 3 reviewed & accepted).
 
 ## 1. Collaboration Contract (Fast Execution + Flagship Review)
 
@@ -22,7 +22,7 @@ Last updated: `2026-12-29` (Stage 2 reviewed & accepted).
 | 0 | Ruthless audit, `0.23.0` runtime/SDK verification, locked architecture & plan | `done` | `2026-12-29` — verified `@getpaseo/plugin@0.23.0`, `@getpaseo/client@0.23.0`, `app-dist`, `app.asar`; all 3 product decisions locked (A/A/A) |
 | 1 | Plugin scaffold, manifest, shared schemas, prompt formatter & unit tests | `done` | `f20de65` + review fix `db2525b` — `npm run typecheck` exit 0, `npm test` 16/16 passed, no `"DOM"` in `tsconfig.json`, `annotations.host-info` verified vs `@getpaseo/plugin@0.23.0` `dist/rpc.js`, added `@types/node`/`@types/react`/`react-native` devDeps for Stages 2–5 |
 | 2 | Daemon JSON persistence (`server.dataDir`), RPC handlers, real Paseo `0.23.0` load test | `done` | `147f048` + review fix `dc2373a` — `npm run typecheck` exit 0, `npm test` 29/29 passed (16 shared + 13 server-store/handlers), `rg` audits 0 hits (no `"DOM"`, no forbidden hacks, no `server.paseo`), live `paseo plugin reload chat-annotations` & `paseo plugin ls chat-annotations` `STATUS: running` with empty `ERROR`, clean stop/ready logs, `~/.paseo/plugin-data/chat-annotations` verified; review fix added `loadPromise` failure reset + Windows transient `EPERM`/`EACCES`/`EBUSY` rename retry |
-| 3 | Client core: i18n (`en`/`zh-CN`), host/agent directory, client store & composer attachment sync | `pending` | — |
+| 3 | Client core: i18n (`en`/`zh-CN`), host/agent directory, client store & composer attachment sync | `done` | `92beaa7` + review fix `390ae84` — `npm run typecheck` exit 0, `npm test` 45/45 passed (16 shared + 13 server-store + 16 composer-sync/store/directory), `rg` audits 0 hits (DOM, forbidden hacks, `"DOM"` in `tsconfig.json`), live `paseo plugin reload chat-annotations` & `paseo plugin ls chat-annotations` `STATUS: running` with empty `ERROR`, clean stop/ready logs; review fix replaced ephemeral `mutatingKeys` with convergence-tracked `pendingUpserts`/`pendingRemoves`/`pendingStoreRemovals` for immutable/intermediate `PluginComposer` snapshots and narrowed `AnnotationStore.loadAgent` staleness check to per-agent revision. *(Manual GUI check pending user visual confirmation: Paseo Desktop composer `+` menu shows localized `"Chat Annotations"` / `"聊天注释"`.)* |
 | 4 | Cross-platform RN composer pill & management popover (edit/delete/clear/Send now/Insert text) | `pending` | — |
 | 5 | Minimal web selection boundary (`client/web/`), zero-fiber target resolver & shadow-DOM toolbar | `pending` | — |
 | 6 | "Ask in new chat" (`agents.create` + `workspaceLayout.open`) & E2E edge-case hardening | `pending` | — |
