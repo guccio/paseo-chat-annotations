@@ -10,7 +10,7 @@ These rules apply to every planning, implementation, and review conversation in 
   - **Design decisions / proposals** (to be confirmed during planning), and
   - **Unverified / TBD items** (must be tested before being marked done).
 - Whenever a stage changes behavior, architecture, selectors, or deployment status, update the corresponding doc(s) in the **same commit** or before closing the stage review.
-- Do not fabricate versions, API signatures, test results, or upstream status. Check actual Paseo SDK types and `https://paseo.sh/docs/plugins/reference.md` before coding.
+- Do not fabricate versions, API signatures, test results, or upstream status. Check actual Paseo SDK types (`@getpaseo/plugin`) and `https://paseo.sh/docs/reference/plugins.md` before coding.
 
 ## 2. Git & Remote Sync Discipline
 
@@ -26,9 +26,11 @@ Before implementing or reviewing any Paseo plugin change, also read the `paseo-p
 
 - **No JS bundle scraping**: Do NOT read `globalThis.__r`, fetch `document.scripts`, or regex-match minified Metro chunks.
 - **No composer DOM hacking**: Do NOT query `textarea[data-composer-input]`, mutate ProseMirror/Tiptap internals, or hijack native `Enter` / Send buttons with synthetic value setters. Use `client.composers()` / `useComposer()` / `addAttachmentSource` instead.
-- **Minimal isolated DOM boundary**: Only isolate the unavoidable chat text-selection UI (and optional inline highlights) in `client/web/` behind `Platform.OS === "web"` checks. List every host selector in one file so future Paseo updates only touch a single constant table.
+- **Minimal isolated DOM boundary**: Only isolate the unavoidable chat text-selection UI (and optional inline highlights) in `client/web/` behind `Platform.OS === "web"` checks. Do NOT add `"DOM"` to `tsconfig.json` or write `/// <reference lib="dom" />`; keep narrow local DOM declarations inside `client/web/dom-types.ts`. List every host selector in `client/web/selectors.ts` so future Paseo updates only touch a single constant table.
+- **No React fiber walking**: Do NOT traverse `__reactFiber$` or internal React trees to identify the active agent. Resolve `(serverId, workspaceId, paneId)` from verified host `data-testid` attributes and map to `agentId` through official `client.workspaceLayout(workspaceId).get()`.
 - **Cross-platform safety**: Client code runs on desktop, web, iOS, and Android. Never use HTML/DOM globals outside `client/web/` (gated on `Platform.OS === "web"`). Use React Native primitives, `theme.colors`, and `theme.fontSize` with fallbacks for host UI surfaces.
-- **Multi-host correctness**: Every client plugin bundle runs inside the same app window for all connected hosts. Scope ownership strictly through `client.paseo.agents.list({ subscribe: {} })` so one text selection produces exactly one toolbar and routes actions to the owning host.
+- **Multi-host correctness**: Every client plugin bundle runs inside the same app window for all connected hosts. Scope ownership strictly through `server.host.id` (daemon-reported host ID) + `client.paseo.agents.list({ subscribe: {} })` + `workspace-deck-entry-<serverId>:<workspaceId>` so one text selection produces exactly one toolbar and routes actions to the owning host.
+- **Protected-host RPC permissions**: Explicitly set `permissions` on every `defineRpc` / `defineSubscription` (`["workspace.read"]` for reads/search, `["workspace.write"]` for mutations). Never omit `permissions` (which defaults to Owner-only `["daemon.manage"]`).
 - **Attribution & Licensing**: If any code or algorithm is adapted from MIT-licensed plugins (`xzthemeofsss/paseo-plugins` or `neunzig-zehn/paseo-annotations`), record proper attribution in `NOTICE.md` and keep an MIT `LICENSE`.
 - **Disable conflicting plugins during testing**: While testing on a host, disable `quote-notes` (`Codex Style Annotations`) first to avoid double selection toolbars.
 

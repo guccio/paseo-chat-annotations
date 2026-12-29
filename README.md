@@ -4,7 +4,7 @@ A clean, official-SDK-first **chat annotations plugin for Paseo `0.23.0+`**.
 
 Select text in an agent chat, attach a comment, and send annotations reliably across multiple hosts — without scraping Paseo's minified JS bundles or depending on the removed `<textarea data-composer-input>` DOM element.
 
-> **Current status:** Repository initialized for architecture planning (`docs/` complete, no plugin source code written yet). Next step is flagship-model planning to lock design decisions and finalize the staged implementation plan.
+> **Current status (2026-12-29):** Stage 0 architecture audit, Paseo `0.23.0` runtime/SDK verification, and staged execution plan are **complete** (with 3 optional product UX defaults awaiting final user sign-off). Ready for Stage 1 execution.
 
 ## Why This Project Exists
 
@@ -32,6 +32,7 @@ Meanwhile, Paseo `0.23.0` now exposes official plugin APIs (`client.composers()`
 | [docs/02-phased-plan-and-workflow.md](./docs/02-phased-plan-and-workflow.md) | Draft stage-by-stage roadmap designed for fast-model execution + flagship-model review gates |
 | [docs/03-environment-and-deployment.md](./docs/03-environment-and-deployment.md) | Verified local environment, plugin development rules, 3-host rollout checklist, and registry publishing notes |
 
-## Handoff Note for the Planning Session
+## Handoff Note for Execution & Review Sessions
 
-Start by reading `AGENTS.md`, `docs/00-background-and-context.md`, and `docs/01-official-api-and-architecture.md`. Then resolve the open design decisions in `docs/01-official-api-and-architecture.md` and lock down the exact file layout and acceptance criteria for each stage in `docs/02-phased-plan-and-workflow.md` before scaffolding code with `paseo plugin init`.
+- Start every execution session by reading [AGENTS.md](./AGENTS.md), the locked architecture in [docs/01-official-api-and-architecture.md](./docs/01-official-api-and-architecture.md), and the exact Stage specification in [docs/02-phased-plan-and-workflow.md](./docs/02-phased-plan-and-workflow.md).
+- Implement **only** the assigned Stage's allowed file list and verify every acceptance command before committing and pushing to `origin/main`.
