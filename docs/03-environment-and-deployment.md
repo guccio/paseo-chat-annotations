@@ -7,6 +7,7 @@ Last verified: `2026-12-29`.
 | Item | Verified Value |
 | --- | --- |
 | Project path | `/Users/guccio/Dev/paseo-chat-annotations` |
+| Paseo local project ID | `prj_aadf50e821e58910` (`kind: git`) |
 | GitHub remote | `git@github.com:guccio/paseo-chat-annotations.git` (public) |
 | Local Git identity | `guccio <guccio@gmail.com>` |
 | Paseo CLI / daemon version | `0.23.0` (`desktopManaged: true`, `home: /Users/guccio/.paseo`) |
