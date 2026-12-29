@@ -19,7 +19,7 @@ Last updated: `2026-12-29` (Stage 0 complete).
 
 | Stage | Goal | Status | Commit / Verified Evidence |
 | --- | --- | --- | --- |
-| 0 | Ruthless audit, `0.23.0` runtime/SDK verification, locked architecture & plan | `done` | `2026-12-29` — verified `@getpaseo/plugin@0.23.0`, `@getpaseo/client@0.23.0`, `app-dist`, `app.asar`; 3 optional UX defaults noted for user sign-off |
+| 0 | Ruthless audit, `0.23.0` runtime/SDK verification, locked architecture & plan | `done` | `2026-12-29` — verified `@getpaseo/plugin@0.23.0`, `@getpaseo/client@0.23.0`, `app-dist`, `app.asar`; all 3 product decisions locked (A/A/A) |
 | 1 | Plugin scaffold, manifest, shared schemas, prompt formatter & unit tests | `pending` | — |
 | 2 | Daemon JSON persistence (`server.dataDir`), RPC handlers, real Paseo `0.23.0` load test | `pending` | — |
 | 3 | Client core: i18n (`en`/`zh-CN`), host/agent directory, client store & composer attachment sync | `pending` | — |
@@ -27,7 +27,7 @@ Last updated: `2026-12-29` (Stage 0 complete).
 | 5 | Minimal web selection boundary (`client/web/`), zero-fiber target resolver & shadow-DOM toolbar | `pending` | — |
 | 6 | "Ask in new chat" (`agents.create` + `workspaceLayout.open`) & E2E edge-case hardening | `pending` | — |
 | 7 | 3-host rollout (2× macOS `0.23.0` + Windows `0.23`), disable `quote-notes`, cross-host verification | `pending` | — |
-| 8 | *(Optional / Post-MVP)* Inline chat highlights via CSS Custom Highlight API | `optional` | Deferred by default (Pending User Sign-Off #3) |
+| 8 | *(Optional / Post-MVP)* Inline chat highlights via CSS Custom Highlight API | `optional` | Deferred to Post-MVP (Locked Product Decision #3 — Option A) |
 | 9 | *(Optional / Post-MVP)* Paseo Plugin Registry publication prep (`OVERVIEW.md`, icons, screenshots) | `optional` | — |
 
 ---
@@ -111,7 +111,7 @@ Last updated: `2026-12-29` (Stage 0 complete).
      ```
   4. `paseo plugin reload chat-annotations && paseo plugin ls chat-annotations` shows `running` with no errors; in Paseo Desktop, composer `+` menu shows the localized `"Chat Annotations"` / `"聊天注释"` attachment source.
 - **Fast-Model Execution Prompt Key Points**:
-  - Follow User Sign-Off #1 decision (default: 1 chip per annotation) in `client/composer-sync.ts`.
+  - Follow Locked Product Decision #1 (**1 composer attachment chip per annotation**) in `client/composer-sync.ts`.
   - Pass `messages.message(...)` for `defineAttachmentSource` titles/placeholders so Paseo updates them live on language switch.
   - Ensure `agentDirectory.dispose()` releases the `agents.list` owned subscription on plugin cleanup.
 
@@ -186,7 +186,7 @@ Last updated: `2026-12-29` (Stage 0 complete).
 
 - **Inputs**: Stage 5 committed & reviewed; `docs/01` (§3.5).
 - **Allowed Files**:
-  - `client/ask-new-chat.ts` (creates a new agent in the same workspace inheriting `provider`, `model`, `mode`, `thinking` via `client.paseo.workspaces.ref(workspaceId).agents.create(...)`, then reveals/positions it with `client.workspaceLayout(workspaceId).open(...)` + `.move(...)` per User Sign-Off #2)
+  - `client/ask-new-chat.ts` (creates a new agent in the same workspace inheriting `provider`, `model`, `mode`, `thinking` via `client.paseo.workspaces.ref(workspaceId).agents.create(...)`, then reveals/positions it in a side split pane with `client.workspaceLayout(workspaceId).open(..., { placement: { type: "beside" } })` + `.move(tabId, { type: "beside" })` per Locked Product Decision #2)
   - `client/web/toolbar.ts` (wire "Ask in new chat" button + busy/error state)
   - `client/web/index.ts`, `index.client.tsx` (connect `askInNewChat` callback)
   - `client/locales/en.json`, `client/locales/zh-CN.json` (any added strings)

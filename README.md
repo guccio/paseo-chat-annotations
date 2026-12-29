@@ -4,7 +4,7 @@ A clean, official-SDK-first **chat annotations plugin for Paseo `0.23.0+`**.
 
 Select text in an agent chat, attach a comment, and send annotations reliably across multiple hosts — without scraping Paseo's minified JS bundles or depending on the removed `<textarea data-composer-input>` DOM element.
 
-> **Current status (2026-12-29):** Stage 0 architecture audit, Paseo `0.23.0` runtime/SDK verification, and staged execution plan are **complete** (with 3 optional product UX defaults awaiting final user sign-off). Ready for Stage 1 execution.
+> **Current status (2026-12-29):** Stage 0 architecture audit, Paseo `0.23.0` runtime/SDK verification, product decisions (A/A/A), and staged execution plan are **locked and complete**. Ready for Stage 1 execution.
 
 ## Why This Project Exists
 

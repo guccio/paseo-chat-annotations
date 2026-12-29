@@ -4,8 +4,7 @@ Last verified: `2026-12-29` against `@getpaseo/plugin@0.23.0`, `@getpaseo/client
 
 > **Truthfulness legend:**
 > - **Verified fact**: Confirmed directly against `@getpaseo/plugin@0.23.0` `.d.ts`, `paseo.sh/docs/reference/plugins.md`, or local `0.23.0` runtime artifacts.
-> - **Locked decision**: Finalized architectural choice for implementation.
-> - **Pending user sign-off**: Product UX preference with a recommended default; confirm before locking final UX behavior.
+> - **Locked decision**: Finalized architectural or product UX choice confirmed by the user (`2026-12-29`).
 
 ---
 
@@ -70,9 +69,8 @@ Why pure Option A and pure Option B were both rejected during Stage 0 audit:
      - **"Send now"** button: calls `paseo.agents.ref(agentId).send(formattedText, { activeTurnBehavior: "queue" })` (one-click send when the user has no extra prompt to type; if the user already typed text in `composer.prompt`, combines `composer.prompt` + annotations and clears `composer.setPrompt("")`, then clears attachments & pending store).
      - **"Insert as text"** fallback button: calls `composer.insertText(formattedText)` + removes synced attachments + `await composer.focus()` for users who want raw Markdown directly inside the prompt editor.
 
-> **Pending User Sign-Off #1 (Attachment Chip Granularity):**
-> - **Default (Recommended):** **1 composer attachment chip per annotation** (`identifier: "#1"`, `title: comment || quoteSnippet`). Lets users see each comment chip directly in the composer tray and dismiss individual ones with `×` (Paseo's `CompactAttachments` auto-collapses when many chips accumulate).
-> - **Alternative:** **1 aggregated bundle chip per agent** (`identifier: "×N"`, `title: "N chat annotations"`). Ultra-minimal tray, but individual removal requires opening the pill popover.
+> **Locked Product Decision #1 (Confirmed `2026-12-29` — Option A):**
+> - **1 composer attachment chip per annotation** (`identifier: "#1"`, `title: comment || quoteSnippet`). Users see each comment chip directly in the composer tray and can dismiss individual ones with `×` (Paseo's `CompactAttachments` auto-collapses when many chips accumulate).
 
 ---
 
@@ -146,14 +144,13 @@ Because all connected hosts' client plugin bundles execute inside the same deskt
 
 ---
 
-### 3.5 "Ask in New Chat" Behavior (Locked API, 1 Pending UX Sign-Off)
+### 3.5 "Ask in New Chat" Behavior (Locked Decision)
 
 - Uses official `client.paseo.workspaces.ref(workspaceId).agents.create({ config, prompt })` inheriting the source agent's `provider`, `model`, `mode` (`currentModeId`), and `thinking` (`thinkingOptionId`) when available (falling back cleanly to `{ provider }` if any field is null/unset).
-- Opens/positions the new agent tab via official `client.workspaceLayout(workspaceId).open({ panelId: "paseo/agent", params: { agentId: newAgent.id } }, { placement })` (plus `.move(tabId, placement)` if Paseo auto-created the tab in the focused pane before `open` ran — verified requirement from `plugins-reference.md` line 4197).
+- Opens/positions the new agent tab via official `client.workspaceLayout(workspaceId).open({ panelId: "paseo/agent", params: { agentId: newAgent.id } }, { placement: { type: "beside" } })` (plus `.move(tabId, { type: "beside" })` if Paseo auto-created the tab in the focused pane before `open` ran — verified requirement from `plugins-reference.md` line 4197).
 
-> **Pending User Sign-Off #2 ("Ask in New Chat" Tab Placement):**
-> - **Default (Recommended):** `placement: { type: "beside" }` — opens the follow-up chat in a side split pane so you keep the original chat visible on the left.
-> - **Alternative:** `placement: { type: "focused" }` — opens as a new tab in the current pane without splitting.
+> **Locked Product Decision #2 (Confirmed `2026-12-29` — Option A):**
+> - Always open with `placement: { type: "beside" }` — opens the follow-up chat in a side split pane so the original chat stays visible on the left.
 
 ---
 
@@ -185,8 +182,7 @@ Keep agent-facing prompt formatting clean, predictable, and safe against nested 
 
 ---
 
-### 3.8 Inline Highlights Scope (Pending User Sign-Off #3)
+### 3.8 Inline Highlights Scope (Locked Decision)
 
-> **Pending User Sign-Off #3 (Inline CSS Custom Highlight Timing):**
-> - **Default (Recommended):** Defer inline CSS Custom Highlight API tinting to **Stage 8 (Post-MVP)** so Stages 1–7 deliver rock-solid selection, commenting, native Enter/Send, pill editing, and Ask-in-new-chat across all 3 hosts first (avoiding virtualized-list reflow & wrong-word matching bugs seen in `paseo-annotations` issues #1 and #3).
-> - **Alternative:** Pull Stage 8 ahead of Stage 7 (3-host rollout).
+> **Locked Product Decision #3 (Confirmed `2026-12-29` — Option A):**
+> - Defer inline CSS Custom Highlight API tinting to **Stage 8 (Post-MVP)** so Stages 1–7 deliver rock-solid selection, commenting, native Enter/Send, pill editing, and Ask-in-new-chat across all 3 hosts first (avoiding virtualized-list reflow & wrong-word matching bugs seen in `paseo-annotations` issues #1 and #3).
