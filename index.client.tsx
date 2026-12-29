@@ -3,6 +3,7 @@ import { AgentDirectory } from "./client/agent-directory";
 import { AnnotationStore } from "./client/annotation-store";
 import { ComposerSyncController } from "./client/composer-sync";
 import { messages } from "./client/messages";
+import { createAnnotationsPill } from "./client/pill";
 import { annotationsSearchRpc } from "./shared/rpc";
 import { ATTACHMENT_SOURCE_ID } from "./shared/types";
 
@@ -38,6 +39,17 @@ export default function contribute(client: PluginClientContext) {
     },
   });
 
+  const { AnnotationsPill } = createAnnotationsPill({
+    store: annotationStore,
+    composerSync,
+  });
+
+  const removeComposerPill = client.addComposerPillItem({
+    id: "annotations",
+    title: messages.message("pill.title"),
+    Component: AnnotationsPill,
+  });
+
   let lastHostId: string | null = agentDirectory.getHostId();
   const unsubscribeDirectory = agentDirectory.subscribe(() => {
     const nextHostId = agentDirectory.getHostId();
@@ -62,6 +74,7 @@ export default function contribute(client: PluginClientContext) {
 
   return () => {
     disposed = true;
+    removeComposerPill();
     unsubscribeDirectory();
     composerSync.dispose();
     annotationStore.dispose();

@@ -3,5 +3,34 @@
     "title": "Chat Annotations",
     "pickerTitle": "Chat Annotations",
     "searchPlaceholder": "Search saved annotations..."
+  },
+  "pill": {
+    "title": "Chat Annotations",
+    "label_one": "{{count}} annotation",
+    "label_other": "{{count}} annotations"
+  },
+  "popover": {
+    "title": "Pending annotations",
+    "count_one": "{{count}} item",
+    "count_other": "{{count}} items",
+    "empty": "No pending annotations for this chat.",
+    "quoteOnly": "Quote only",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel",
+    "clearAll": "Clear all",
+    "sendNow": "Send now",
+    "insertAsText": "Insert as text",
+    "commentPlaceholder": "Add a comment...",
+    "commentAccessibilityLabel": "Annotation comment",
+    "errors": {
+      "updateFailed": "Failed to update annotation: {{message}}",
+      "deleteFailed": "Failed to delete annotation: {{message}}",
+      "clearFailed": "Failed to clear annotations: {{message}}",
+      "sendFailed": "Failed to send annotations: {{message}}",
+      "insertFailed": "Failed to insert annotations: {{message}}",
+      "composerUnavailable": "Composer is unavailable for this chat."
+    }
   }
 }

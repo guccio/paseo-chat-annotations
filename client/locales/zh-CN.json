@@ -3,5 +3,34 @@
     "title": "聊天注释",
     "pickerTitle": "聊天注释",
     "searchPlaceholder": "搜索已保存的注释..."
+  },
+  "pill": {
+    "title": "聊天注释",
+    "label_one": "{{count}} 条注释",
+    "label_other": "{{count}} 条注释"
+  },
+  "popover": {
+    "title": "待发送注释",
+    "count_one": "{{count}} 项",
+    "count_other": "{{count}} 项",
+    "empty": "当前对话暂无待发送注释。",
+    "quoteOnly": "仅引用",
+    "edit": "编辑",
+    "delete": "删除",
+    "save": "保存",
+    "cancel": "取消",
+    "clearAll": "清空全部",
+    "sendNow": "立即发送",
+    "insertAsText": "插入为正文",
+    "commentPlaceholder": "输入注释内容...",
+    "commentAccessibilityLabel": "注释内容",
+    "errors": {
+      "updateFailed": "更新注释失败：{{message}}",
+      "deleteFailed": "删除注释失败：{{message}}",
+      "clearFailed": "清空注释失败：{{message}}",
+      "sendFailed": "发送注释失败：{{message}}",
+      "insertFailed": "插入注释失败：{{message}}",
+      "composerUnavailable": "当前对话的输入框不可用。"
+    }
   }
 }
