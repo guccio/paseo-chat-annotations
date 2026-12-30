@@ -1,6 +1,7 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { AgentDirectory } from "./client/agent-directory";
 import { AnnotationStore } from "./client/annotation-store";
+import { askInNewChat } from "./client/ask-new-chat";
 import { ComposerSyncController } from "./client/composer-sync";
 import { messages } from "./client/messages";
 import { createAnnotationsPill } from "./client/pill";
@@ -56,6 +57,9 @@ export default function contribute(client: PluginClientContext) {
     agentDirectory,
     onAddAnnotation: async (input) => {
       await annotationStore.add(input);
+    },
+    onAskInNewChat: async (input) => {
+      await askInNewChat({ client, agentDirectory }, input);
     },
   });
 

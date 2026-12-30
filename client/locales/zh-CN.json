@@ -37,6 +37,7 @@
     "ariaLabel": "聊天注释操作",
     "comment": "注释",
     "askInNewChat": "在新对话中提问",
+    "askingInNewChat": "创建中...",
     "quoteLabel": "引用",
     "commentPlaceholder": "输入注释（Enter 添加，Shift+Enter 换行）...",
     "commentAccessibilityLabel": "注释内容",
@@ -48,6 +49,7 @@
     "roleUnknown": "消息",
     "errors": {
       "addFailed": "添加注释失败：{{message}}",
+      "askFailed": "创建新对话失败：{{message}}",
       "quoteTooLong": "选中文本超出最大长度（{{max}} 字符）。"
     }
   }

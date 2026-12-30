@@ -37,6 +37,7 @@
     "ariaLabel": "Chat annotation actions",
     "comment": "Comment",
     "askInNewChat": "Ask in new chat",
+    "askingInNewChat": "Creating...",
     "quoteLabel": "Quote",
     "commentPlaceholder": "Add a comment (Enter to add, Shift+Enter for new line)...",
     "commentAccessibilityLabel": "Annotation comment",
@@ -48,6 +49,7 @@
     "roleUnknown": "Message",
     "errors": {
       "addFailed": "Failed to add annotation: {{message}}",
+      "askFailed": "Failed to start new chat: {{message}}",
       "quoteTooLong": "Selected text exceeds the maximum length ({{max}} characters)."
     }
   }

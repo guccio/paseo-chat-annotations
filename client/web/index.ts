@@ -35,8 +35,8 @@ export interface InstallWebSelectionToolbarOptions {
   agentDirectory: Pick<AgentDirectory, "getHostId" | "hasAgent">;
   onAddAnnotation: (input: WebAnnotationPayload) => Promise<void>;
   /**
-   * Optional Stage 6 callback for "Ask in new chat".
-   * Left undefined in Stage 5 so the button stays hidden.
+   * Optional callback for "Ask in new chat". When omitted, the button is not
+   * rendered.
    */
   onAskInNewChat?: (input: WebAnnotationPayload) => Promise<void>;
 }
@@ -189,7 +189,7 @@ export function installWebSelectionToolbar(
   };
 
   const evaluateSelection = (): void => {
-    if (disposed || toolbar.getMode() === "editor") {
+    if (disposed || toolbar.getMode() === "editor" || toolbar.isBusy()) {
       return;
     }
     const snapshot = readSelectionSnapshot({
@@ -219,7 +219,12 @@ export function installWebSelectionToolbar(
   };
 
   const handleSelectionChange = (): void => {
-    if (disposed || toolbar.getMode() === "editor" || pointerDownActive) {
+    if (
+      disposed ||
+      toolbar.getMode() === "editor" ||
+      toolbar.isBusy() ||
+      pointerDownActive
+    ) {
       return;
     }
     if (pointerDownInsideToolbar) {
@@ -293,7 +298,7 @@ export function installWebSelectionToolbar(
   };
 
   const handleScroll = (): void => {
-    if (disposed || !toolbar.isVisible()) {
+    if (disposed || !toolbar.isVisible() || toolbar.isBusy()) {
       return;
     }
     if (toolbar.getMode() === "compact") {
@@ -305,7 +310,7 @@ export function installWebSelectionToolbar(
     if (disposed || !toolbar.isVisible()) {
       return;
     }
-    if (toolbar.getMode() === "editor") {
+    if (toolbar.getMode() === "editor" || toolbar.isBusy()) {
       toolbar.reposition();
     } else {
       toolbar.hide();

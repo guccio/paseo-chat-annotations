@@ -18,6 +18,7 @@ export type ToolbarTranslateFn = {
   (key: "toolbar.ariaLabel"): string;
   (key: "toolbar.comment"): string;
   (key: "toolbar.askInNewChat"): string;
+  (key: "toolbar.askingInNewChat"): string;
   (key: "toolbar.quoteLabel"): string;
   (key: "toolbar.commentPlaceholder"): string;
   (key: "toolbar.commentAccessibilityLabel"): string;
@@ -28,6 +29,7 @@ export type ToolbarTranslateFn = {
   (key: "toolbar.roleUser"): string;
   (key: "toolbar.roleUnknown"): string;
   (key: "toolbar.errors.addFailed", options: { message: string }): string;
+  (key: "toolbar.errors.askFailed", options: { message: string }): string;
   (key: "toolbar.errors.quoteTooLong", options: { max: number }): string;
 };
 
@@ -198,6 +200,7 @@ const SHADOW_STYLES = `
   .pca-actions {
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 6px;
@@ -531,6 +534,7 @@ export function createSelectionToolbar(
   let mode: ToolbarMode = "hidden";
   let currentSnapshot: SelectionSnapshot | null = null;
   let inFlight = false;
+  let activeAction: "add" | "ask" | null = null;
   let sessionId = 0;
   let imeComposing = false;
   let lastCompositionEndAt = 0;
@@ -675,16 +679,23 @@ export function createSelectionToolbar(
   function syncLabels(): void {
     panel.setAttribute("aria-label", t("toolbar.ariaLabel"));
     openEditorBtn.textContent = t("toolbar.comment");
+    const askLabel =
+      inFlight && activeAction === "ask"
+        ? t("toolbar.askingInNewChat")
+        : t("toolbar.askInNewChat");
     if (compactAskBtn) {
-      compactAskBtn.textContent = t("toolbar.askInNewChat");
+      compactAskBtn.textContent = askLabel;
     }
     if (editorAskBtn) {
-      editorAskBtn.textContent = t("toolbar.askInNewChat");
+      editorAskBtn.textContent = askLabel;
     }
     textarea.placeholder = t("toolbar.commentPlaceholder");
     textarea.setAttribute("aria-label", t("toolbar.commentAccessibilityLabel"));
     cancelBtn.textContent = t("toolbar.cancel");
-    submitBtn.textContent = inFlight ? t("toolbar.adding") : t("toolbar.add");
+    submitBtn.textContent =
+      inFlight && activeAction === "add"
+        ? t("toolbar.adding")
+        : t("toolbar.add");
   }
 
   function syncBusyState(): void {
@@ -699,7 +710,20 @@ export function createSelectionToolbar(
       editorAskBtn.disabled = inFlight;
     }
     if (!disposed && mode !== "hidden") {
-      submitBtn.textContent = inFlight ? t("toolbar.adding") : t("toolbar.add");
+      submitBtn.textContent =
+        inFlight && activeAction === "add"
+          ? t("toolbar.adding")
+          : t("toolbar.add");
+      const askLabel =
+        inFlight && activeAction === "ask"
+          ? t("toolbar.askingInNewChat")
+          : t("toolbar.askInNewChat");
+      if (compactAskBtn) {
+        compactAskBtn.textContent = askLabel;
+      }
+      if (editorAskBtn) {
+        editorAskBtn.textContent = askLabel;
+      }
     }
   }
 
@@ -784,6 +808,7 @@ export function createSelectionToolbar(
     mode = "hidden";
     currentSnapshot = null;
     inFlight = false;
+    activeAction = null;
     imeComposing = false;
     setError(null);
     textarea.value = "";
@@ -818,6 +843,7 @@ export function createSelectionToolbar(
     }
 
     inFlight = true;
+    activeAction = "add";
     setError(null);
     syncBusyState();
     try {
@@ -832,6 +858,7 @@ export function createSelectionToolbar(
     } catch (error) {
       if (!disposed && sessionId === activeSession) {
         inFlight = false;
+        activeAction = null;
         syncBusyState();
         if (mode !== "editor") {
           openEditor();
@@ -846,6 +873,7 @@ export function createSelectionToolbar(
     } finally {
       if (!disposed && sessionId === activeSession) {
         inFlight = false;
+        activeAction = null;
         if (mode !== "hidden") {
           syncBusyState();
         }
@@ -870,6 +898,7 @@ export function createSelectionToolbar(
     }
 
     inFlight = true;
+    activeAction = "ask";
     setError(null);
     syncBusyState();
     try {
@@ -884,12 +913,13 @@ export function createSelectionToolbar(
     } catch (error) {
       if (!disposed && sessionId === activeSession) {
         inFlight = false;
+        activeAction = null;
         syncBusyState();
         if (mode !== "editor") {
           openEditor();
         }
         setError(
-          t("toolbar.errors.addFailed", {
+          t("toolbar.errors.askFailed", {
             message: getErrorMessage(error),
           }),
         );
@@ -898,6 +928,7 @@ export function createSelectionToolbar(
     } finally {
       if (!disposed && sessionId === activeSession) {
         inFlight = false;
+        activeAction = null;
         if (mode !== "hidden") {
           syncBusyState();
         }
@@ -1041,6 +1072,7 @@ export function createSelectionToolbar(
       currentSnapshot = snapshot;
       mode = "compact";
       inFlight = false;
+      activeAction = null;
       imeComposing = false;
       setError(null);
       applyPalette(snapshot.target.chatScrollEl);
