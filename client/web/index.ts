@@ -125,12 +125,15 @@ export function installWebSelectionToolbar(
   const { client, agentDirectory } = options;
 
   const t: ToolbarTranslateFn = ((key: string, opts?: unknown) => {
-    const fn = client.i18n.t as (
-      bundle: typeof messages,
-      k: string,
-      o?: unknown,
-    ) => string;
-    return opts === undefined ? fn(messages, key) : fn(messages, key, opts);
+    // Call `client.i18n.t` as a method on `client.i18n` (never extract it into a
+    // bare function variable): `PluginTranslationRuntime.prototype.t` reads
+    // `this.resolve(...)` and throws if `this` is detached.
+    const i18n = client.i18n as {
+      t(bundle: typeof messages, k: string, o?: unknown): string;
+    };
+    return opts === undefined
+      ? i18n.t(messages, key)
+      : i18n.t(messages, key, opts);
   }) as ToolbarTranslateFn;
 
   const resolverContext = {
