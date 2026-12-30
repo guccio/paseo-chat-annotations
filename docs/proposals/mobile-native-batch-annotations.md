@@ -1,9 +1,9 @@
 # Proposal: Mobile Native Batch Annotations (Post-MVP Roadmap Candidate)
 
-- **Status**: `PROPOSAL — Pending Planning Peer Review` *(NOT yet merged into `docs/02-phased-plan-and-workflow.md`; zero impact on Stages 4–7 execution)*
+- **Status**: `APPROVED FOR POST-MVP — Adopted as Stage 8A in docs/02-phased-plan-and-workflow.md` *(zero impact on Stages 4–7 execution)*
 - **Author**: Stage 3 Review Session (`2026-12-30`)
-- **Target Audience**: Dedicated Planning Conversation (Flagship Peer Review) & User
-- **Suggested Roadmap Slot**: **Stage 8A (Post-MVP)** — independent of Desktop Inline Highlights (current Stage 8) and Registry Publication (Stage 9)
+- **Peer Reviewed & Locked By**: Chief Architect / Master Planner (`2026-12-30`)
+- **Roadmap Slot**: **Stage 8A (Post-MVP)** — scheduled ahead of Desktop Inline Highlights (**Stage 8B**) and Registry Publication (**Stage 9**)
 
 > **Truthfulness legend (same contract as `docs/01`):**
 > - **Verified fact**: Confirmed directly against `@getpaseo/plugin@0.23.0` `.d.ts`, `@getpaseo/client@0.23.0` `.d.ts`, `@getpaseo/protocol@0.23.0` schemas, or real device runtime testing.
@@ -88,7 +88,7 @@ Inside the **Add Annotation** view (whether inside the bottom sheet or dedicated
    - Split each message's raw Markdown `text` into tap-friendly **Quote Blocks**:
      - **Fenced code blocks** (` ``` ` or `~~~`, matching fence char & length ≥ 3, preserving language tag for display badge like `ts` / `bash`) are kept **atomic** — never split on blank lines inside a code block.
      - **Markdown tables** (consecutive `|...|` lines with separator row) are kept **atomic**.
-     - **Headings (`# ...`)**: either attached to the immediately following short paragraph or kept as standalone selectable blocks (see **D3**).
+     - **Headings (`# ...`)**: merged with their immediately following plain paragraph when present (better tap targets); kept standalone if followed by a code block, table, list, another heading, or end-of-message *(locked during planning review `2026-12-30`; fixes earlier stray `(see D3)` cross-reference)*.
      - **Lists** (consecutive `- ` / `* ` / `1. ` items, optionally split per top-level bullet if very long) and **paragraphs** (blank-line separated).
      - **Whole message** quick-pick pill at the top of each message card (useful for short replies).
    - Each block card displays:
@@ -166,19 +166,23 @@ Inside the **Add Annotation** view (whether inside the bottom sheet or dedicated
 
 ---
 
-## 6. Open Decisions for Peer Review (Planning Conversation)
+## 6. Resolved Decisions (Peer Review — `2026-12-30`)
 
-Please review and lock the following 5 design questions before folding this proposal into `docs/02-phased-plan-and-workflow.md`:
+All 5 open decisions were audited against `@getpaseo/plugin@0.23.0`, `@getpaseo/client@0.23.0`, `https://paseo.sh/docs/reference/plugins.md`, and Stage 4's `client/pill.tsx`, and locked for Stage 8A:
 
-- **D1 — Mobile 0-Pending Entry Point**:
-  - **(Recommended) Option M1**: Show compact `Annotate` / `批注` `<ComposerPill>` when `layout.platform !== "web"` and `pendingCount === 0` (keeping Desktop `return null` at 0 pending).
-  - **Option M2**: Use `addHeaderButton` on mobile instead so the composer area stays completely empty at 0 pending.
-- **D2 — Picker Container on Mobile (Keyboard Clearance)**:
-  - **Option A (In-Sheet)**: Keep Queue + Add Quote inside `AnnotationsPopover` (80% bottom sheet) to avoid route jumps; collapse the block list while typing a comment so keyboard space stays comfortable.
-  - **Option B (Full Screen via `addScreen`)**: Pill opens Queue sheet, and tapping **`+ Add from chat`** calls `openScreen({ screenId: "mobile-picker", params: { agentId, workspaceId } })` for full-height browsing & keyboard comfort.
-- **D3 — Desktop Parity for "+ Add"**:
-  - Should the **`+ Add / Paste`** button inside `AnnotationsPopover` appear **only on mobile (`layout.platform !== "web"`)**, or also on **Desktop/Web** (as an accessible keyboard/non-selection fallback)?
-- **D4 — Optional `/annotate` Slash Command**:
-  - Worth adding `addSlashCommand({ name: "annotate", context: "agent" })` (e.g., `/annotate <comment>` attaches a comment to the latest assistant message, or opens the picker), or skip to keep scope minimal?
-- **D5 — Roadmap Ordering**:
-  - Schedule as **Stage 8A (before Desktop Inline Highlights)** given high daily mobile utility, or keep after Inline Highlights?
+- **D1 — Mobile 0-Pending Entry Point → Locked: `Option M1`**:
+  - Show compact `Annotate` / `批注` `<ComposerPill>` when `layout.platform !== "web"` and `pendingCount === 0`; keep Desktop (`layout.platform === "web"`) returning `null` at 0 pending.
+- **D2 — Picker Container on Mobile → Locked: `Option A (In-Sheet inside AnnotationsPopover)`**:
+  - Do **not** register a separate `addScreen`. Verified in `plugins-reference.md` that `TextInput` from `@getpaseo/plugin/client/ui` natively integrates with Paseo's compact bottom sheet to raise the form above the soft keyboard, while staying inside `AnnotationsPopover` avoids `addScreen`'s multi-host host-picker trap (`params.agentId` becoming invalid if the user switches hosts on a plugin screen) and avoids route-navigation jumps. Collapse the block list while the Draft Composer is open to maximize keyboard room.
+- **D3 — Desktop Parity for `+ Add` → Locked: `Available inside Popover on all platforms`**:
+  - Keep the 0-pending Pill mobile-only (zero Desktop clutter), but once `AnnotationsPopover` is open, show the `+ Add` header button on all platforms (gives Desktop keyboard/Paste-quote parity with zero extra branching).
+- **D4 — Optional `/annotate` Slash Command → Locked: `Skip (Hard Technical Veto)`**:
+  - Verified in Paseo `0.23.0` (`paseo-plugin` skill & `index-*.js` `removePluginCommandAttachments`): Paseo **disables plugin client slash commands whenever the composer already has attachments**. Because our plugin attaches composer chips on annotation `#1`, `/annotate` would fail on annotation `#2` and break batch annotating. Omitted permanently.
+- **D5 — Roadmap Ordering → Locked: `Stage 8A (before Stage 8B Desktop Inline Highlights)`**:
+  - Scheduled right after Stage 7 (3-host rollout) as **Stage 8A**, ahead of Desktop Inline Highlights (**Stage 8B**).
+
+### Additional Implementation Edge Cases Locked During Peer Review (`2026-12-30`)
+1. **Timeline page budget (`limit: 50`) & `epoch` guard**: Heavy tool-call turns can consume most of a `limit: 30` window; fetch `limit: 50` (with `projection: "projected"`, `wholeTurns: true`), check `payload.error`, reset pagination cleanly if `payload.epoch` changes during "Load older", and include a 1-tap `Refresh` button.
+2. **Oversized block clamping (`MAX_QUOTE_LENGTH = 8,000`)**: Pre-truncate picked blocks exceeding `MAX_QUOTE_LENGTH` to 8,000 chars in the editable quote `TextInput` with a visible truncation notice so mobile `TextInput` stays responsive and RPC validation never unexpectedly rejects.
+3. **Exact already-annotated badge matching**: Match `(messageId + normalized quote)` with fallback to exact normalized quote when `messageId` is absent; never use fuzzy substring matching.
+4. **Safe `AbortController` guard**: Never reference `window.AbortController`; guard `typeof AbortController === "function"` cleanly without adding `"DOM"` to `tsconfig.json`.

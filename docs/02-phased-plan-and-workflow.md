@@ -27,7 +27,8 @@ Last updated: `2026-12-29` (Stage 3 reviewed & accepted).
 | 5 | Minimal web selection boundary (`client/web/`), zero-fiber target resolver & shadow-DOM toolbar | `pending` | — |
 | 6 | "Ask in new chat" (`agents.create` + `workspaceLayout.open`) & E2E edge-case hardening | `pending` | — |
 | 7 | 3-host rollout (2× macOS `0.23.0` + Windows `0.23`), disable `quote-notes`, cross-host verification | `pending` | — |
-| 8 | *(Optional / Post-MVP)* Inline chat highlights via CSS Custom Highlight API | `optional` | Deferred to Post-MVP (Locked Product Decision #3 — Option A) |
+| 8A | *(Optional / Post-MVP)* Mobile native batch annotations (Tap-to-Quote + Paste in RN bottom sheet) | `optional` | Approved in planning review (`2026-12-30`, D1=M1, D2=In-Sheet, D3=Popover parity, D4=Skip, D5=Before 8B); spec in `docs/proposals/mobile-native-batch-annotations.md` |
+| 8B | *(Optional / Post-MVP)* Desktop inline chat highlights via CSS Custom Highlight API | `optional` | Deferred to Post-MVP (Locked Product Decision #3 — Option A) |
 | 9 | *(Optional / Post-MVP)* Paseo Plugin Registry publication prep (`OVERVIEW.md`, icons, screenshots) | `optional` | — |
 
 ---
@@ -225,7 +226,33 @@ Last updated: `2026-12-29` (Stage 3 reviewed & accepted).
 
 ---
 
-### Stage 8 *(Optional / Post-MVP)* — Inline Chat Highlights
+### Stage 8A *(Optional / Post-MVP)* — Mobile Native Batch Annotations (Tap-to-Quote + Paste)
+
+> Full rationale & API verification: [docs/proposals/mobile-native-batch-annotations.md](./proposals/mobile-native-batch-annotations.md) (peer-reviewed & locked `2026-12-30`: D1=M1, D2=In-Sheet, D3=All-platform `+ Add` inside Popover, D4=No `/annotate` slash command, D5=Scheduled before Stage 8B).
+
+- **Inputs**: Stages 1–7 committed & reviewed (strictly Post-MVP — do NOT start before Stage 7 completes).
+- **Allowed Files**:
+  - `client/markdown-blocks.ts` (pure Markdown block segmenter: fenced code blocks ` ``` `/`~~~` atomic, tables atomic, lists, heading merged with immediately following plain paragraph when present else standalone, paragraphs; zero RN/DOM/third-party deps)
+  - `client/mobile-picker.tsx` (React Native Tap-to-Quote recent-message picker + Paste/Custom mode + collapsible editable quote trimmer pre-clamped to `MAX_QUOTE_LENGTH` + `Add & Continue` batch loop; factory-injected dependencies, zero module-level singletons)
+  - `client/pill.tsx` (show compact `Annotate` / `批注` pill when `layout.platform !== "web"` and `pendingCount === 0`, keeping Desktop `return null` at 0 pending; add Queue ↔ Add view switcher inside `AnnotationsPopover` bottom sheet with `+ Add` button available on all platforms once popover is open)
+  - `client/locales/en.json`, `client/locales/zh-CN.json` (localized strings for mobile picker, block badges, filter chips, refresh/load-older, truncation & error states)
+  - `tests/markdown-blocks.test.ts` (Vitest unit tests for Markdown block segmentation, unclosed fences, nested backticks, tables, CJK, heading grouping, truncation, empty input)
+- **Explicit Non-Goals & Forbidden Actions**:
+  - Do NOT touch `server/`, `shared/rpc.ts`, `shared/types.ts`, `client/web/`, or `index.client.tsx` (no `addScreen`, no `/annotate` slash command — verified in `0.23.0` that Paseo blocks plugin slash commands whenever the composer already has attachments!).
+  - Do NOT add external npm dependencies (no Markdown AST parser, no native clipboard package).
+  - Do NOT background-poll or subscribe to `timeline` when the Add view is closed; fetch on-demand via `paseo.agents.ref(agentId).timeline.refetch({ direction: "tail", limit: 50, projection: "projected", wholeTurns: true, signal })` with guarded `AbortController` cleanup, `payload.error` handling, `epoch` change reset on "Load older", and manual Refresh button.
+  - Do NOT use `react-native`'s raw `TextInput` or `ScrollView` inside the bottom sheet — import `TextInput`, `ScrollView`, `FlatList` from `@getpaseo/plugin/client/ui` so Paseo handles native keyboard raising and sheet gestures.
+  - Do NOT add `"DOM"` to `tsconfig.json` or use any DOM globals/HTML tags.
+- **Objective Acceptance Checks**:
+  1. `npm run typecheck` exits `0`.
+  2. `npm test` exits `0` (all prior tests + `tests/markdown-blocks.test.ts`).
+  3. Cross-platform DOM audit excluding `client/web/` returns **0 hits**; forbidden-hack audit returns **0 hits**.
+  4. `paseo plugin reload chat-annotations && paseo plugin ls chat-annotations` shows `STATUS: running` with empty `ERROR`.
+  5. Real mobile device E2E check (iOS / Android Paseo App): 0-pending mobile pill visible (Desktop still hidden at 0 pending), recent assistant messages load & segment cleanly, `Add & Continue` queues multiple annotations without closing picker, soft keyboard does not cover `TextInput`, Paste/Custom works via OS paste, Queue view shows `#1..#N`, both **Send now** and native **Send** deliver & clear chips/pill, cross-device sync with Desktop verified.
+
+---
+
+### Stage 8B *(Optional / Post-MVP)* — Desktop Inline Chat Highlights
 
 - **Scope**: `client/web/highlights.ts` using the CSS Custom Highlight API (`CSS.highlights`) to softly tint quoted passages in visible `[data-message-id]` rows without mutating Paseo's message DOM.
 - **Guardrails**: Gracefully ignore unmounted virtualized rows; clear highlights immediately when annotations are sent or removed; isolate highlight names per host (`paseo-chat-annotations-<hostId>`) so multi-host tinting never collides (`paseo-annotations` issue #1).
