@@ -16,6 +16,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ComponentType,
@@ -50,8 +51,13 @@ function isUnsupportedQueueOptionError(error: unknown): boolean {
   if (!(error instanceof Error)) {
     return false;
   }
+  if (error.name === "HostFeatureUnsupportedError") {
+    return true;
+  }
   const message = error.message.toLowerCase();
   return (
+    message.includes("without an agent sender") ||
+    message.includes("queue a message behind a running turn") ||
     message.includes("activeturnbehavior") ||
     message.includes("active_turn_behavior") ||
     message.includes("unrecognized key") ||
@@ -104,6 +110,7 @@ export function createAnnotationsPill({
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editingText, setEditingText] = useState("");
     const [busyAction, setBusyAction] = useState<string | null>(null);
+    const busyRef = useRef(false);
     const isBusy = busyAction !== null;
 
     useEffect(() => {
@@ -152,9 +159,10 @@ export function createAnnotationsPill({
 
     const handleSaveEdit = useCallback(
       async (id: string) => {
-        if (isBusy) {
+        if (busyRef.current) {
           return;
         }
+        busyRef.current = true;
         setBusyAction(`save:${id}`);
         try {
           await store.update({
@@ -171,17 +179,19 @@ export function createAnnotationsPill({
             }),
           );
         } finally {
+          busyRef.current = false;
           setBusyAction(null);
         }
       },
-      [agentId, editingText, isBusy, t, toast],
+      [agentId, editingText, t, toast],
     );
 
     const handleDelete = useCallback(
       async (id: string) => {
-        if (isBusy) {
+        if (busyRef.current) {
           return;
         }
+        busyRef.current = true;
         setBusyAction(`delete:${id}`);
         try {
           await store.remove({ agentId, ids: [id] });
@@ -196,16 +206,18 @@ export function createAnnotationsPill({
             }),
           );
         } finally {
+          busyRef.current = false;
           setBusyAction(null);
         }
       },
-      [agentId, editingId, isBusy, t, toast],
+      [agentId, editingId, t, toast],
     );
 
     const handleClearAll = useCallback(async () => {
-      if (isBusy || annotations.length === 0) {
+      if (busyRef.current || annotations.length === 0) {
         return;
       }
+      busyRef.current = true;
       setBusyAction("clear");
       try {
         await store.clear(agentId);
@@ -218,14 +230,16 @@ export function createAnnotationsPill({
           }),
         );
       } finally {
+        busyRef.current = false;
         setBusyAction(null);
       }
-    }, [agentId, annotations.length, isBusy, t, toast]);
+    }, [agentId, annotations.length, t, toast]);
 
     const handleSendNow = useCallback(async () => {
-      if (isBusy || annotations.length === 0) {
+      if (busyRef.current || annotations.length === 0) {
         return;
       }
+      busyRef.current = true;
       setBusyAction("send");
       try {
         const bundle = formatAnnotationsBundle(annotations);
@@ -255,25 +269,40 @@ export function createAnnotationsPill({
           }),
         );
       } finally {
+        busyRef.current = false;
         setBusyAction(null);
       }
-    }, [agentId, annotations, close, composer, isBusy, paseo, t, toast]);
+    }, [agentId, annotations, close, composer, paseo, t, toast]);
 
     const handleInsertAsText = useCallback(async () => {
-      if (isBusy || annotations.length === 0) {
+      if (busyRef.current || annotations.length === 0) {
         return;
       }
       if (!composer) {
         toast.error(t("popover.errors.composerUnavailable"));
         return;
       }
+      busyRef.current = true;
       setBusyAction("insert");
       try {
         const bundle = formatAnnotationsBundle(annotations);
         composer.insertText(bundle);
-        await store.clear(agentId);
-        await composer.focus();
+        try {
+          await store.clear(agentId);
+        } catch (clearError) {
+          toast.error(
+            t("popover.errors.clearFailed", {
+              message: getErrorMessage(clearError),
+            }),
+          );
+          return;
+        }
         close();
+        try {
+          await composer.focus();
+        } catch {
+          // Focusing the composer after closing the popover/sheet is best-effort.
+        }
       } catch (error) {
         toast.error(
           t("popover.errors.insertFailed", {
@@ -281,9 +310,10 @@ export function createAnnotationsPill({
           }),
         );
       } finally {
+        busyRef.current = false;
         setBusyAction(null);
       }
-    }, [agentId, annotations, close, composer, isBusy, t, toast]);
+    }, [agentId, annotations, close, composer, t, toast]);
 
     const styles = useMemo(
       () => ({
@@ -679,14 +709,21 @@ export function createAnnotationsPill({
         return;
       }
       let cancelled = false;
-      void store.loadAgent(agentId).catch((error: unknown) => {
-        if (!cancelled) {
-          console.error(
-            "[chat-annotations] failed to load agent annotations:",
-            error,
-          );
-        }
-      });
+      void store
+        .loadAgent(agentId)
+        .then(() => {
+          if (!cancelled) {
+            composerSync.syncAgent(agentId);
+          }
+        })
+        .catch((error: unknown) => {
+          if (!cancelled) {
+            console.error(
+              "[chat-annotations] failed to load agent annotations:",
+              error,
+            );
+          }
+        });
       return () => {
         cancelled = true;
       };
