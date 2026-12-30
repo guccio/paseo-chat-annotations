@@ -1,6 +1,6 @@
 # Locked Architecture & Paseo `0.23.0` API Contract
 
-Last verified: `2026-12-29` against `@getpaseo/plugin@0.23.0`, `@getpaseo/client@0.23.0`, `https://paseo.sh/docs/reference/plugins.md`, and local Paseo `0.23.0` Desktop/daemon.
+Last verified: `2026-12-30` against `@getpaseo/plugin@0.23.0`, `@getpaseo/client@0.23.0`, `https://paseo.sh/docs/reference/plugins.md`, `https://paseo.sh/docs/plugins/publishing.md`, `getpaseo/plugins/REVIEW.md`, `zai-org/ZCode` (`Apache-2.0`), and local Paseo `0.23.0` Desktop/daemon.
 
 > **Truthfulness legend:**
 > - **Verified fact**: Confirmed directly against `@getpaseo/plugin@0.23.0` `.d.ts`, `paseo.sh/docs/reference/plugins.md`, or local `0.23.0` runtime artifacts.
@@ -16,7 +16,7 @@ Last verified: `2026-12-29` against `@getpaseo/plugin@0.23.0`, `@getpaseo/client
 | `name` | `"Chat Annotations"` | Display name in Settings → Plugins (`translations["zh-CN"].name`: `"聊天注释"`) |
 | `description` | `"Select text in agent chats to attach comments, send with your next prompt, or ask in a new chat."` | Localized in `zh-CN` |
 | `requirements` | `{ "paseo": ">=0.23.0" }` | Verified: uses `server.dataDir`, `server.host`, `defineTranslations`, `addComposerPillItem`, `addAttachmentSource`, `client.composers()`, `client.workspaceLayout()`, and RPC `permissions` — all verified live in `0.23.0` |
-| License | `MIT` | Standard permissive license; record any MIT-derived design/algorithm attribution in `NOTICE.md` if reused |
+| License | `MIT` → `Apache-2.0` (in Stage 8A) | Currently `MIT` through Stage 7. Verified `2026-12-30` that `Apache-2.0` is Paseo's own license (`@getpaseo/plugin` is `Apache-2.0`) and 100% compatible with Paseo Plugin Registry (`publishing.md` / `REVIEW.md`). Stage 8A transitions `LICENSE` + `package.json` to `Apache-2.0` and adds `NOTICE.md` to cleanly comply with Apache-2.0 §4 when adapting `zai-org/ZCode`'s `textAnchor.ts` algorithm. |
 
 ---
 
@@ -96,7 +96,7 @@ Because all connected hosts' client plugin bundles execute inside the same deskt
 - **No `"DOM"` in `tsconfig.json` and no `/// <reference lib="dom" />`**.
 - All browser/DOM code lives exclusively under `client/web/`:
   - `client/web/dom-types.ts` — narrow structural interfaces for only the DOM APIs we actually use (`Document`, `Selection`, `Range`, `Element`, `HTMLElement`, `ShadowRoot`, `ClipboardEvent`, `DataTransfer`, `DOMRect`).
-  - `client/web/selectors.ts` — **single constant table** of all Paseo `0.23.0` host selectors:
+  - `client/web/selectors.ts` — **single constant table** of all Paseo `0.23.0` host selectors (and co-installed selection bar avoidance):
     - `CHAT_SCROLL = '[data-testid="agent-chat-scroll"]'`
     - `MESSAGE_ROW = '[data-message-id]'`
     - `USER_MESSAGE = '[data-testid="user-message"]'`
@@ -106,9 +106,10 @@ Because all connected hosts' client plugin bundles execute inside the same deskt
     - `EXPLORER_SIDEBAR = '[data-testid="workspace-explorer-sidebar"]'`
     - `MARKDOWN_TAG_ATTR = 'data-paseo-markdown-tag'`
     - `MARKDOWN_LANG_ATTR = 'data-paseo-markdown-language'`
+    - `EXTERNAL_SELECTION_BARS = '[data-bcselectionbar]'` *(added in `25c056b` to avoid overlapping `better-paseo` when flipping near viewport bottom)*
   - `client/web/target-resolver.ts` — pure resolution logic from DOM element + `workspaceLayout.get()` + `myHostId`.
   - `client/web/selection.ts` — selection geometry, message role (`user` | `assistant` | `unknown`), messageId, and Markdown extraction via synthetic `new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: new DataTransfer() })` against Paseo `0.23.0`'s verified `AssistantSelectionCopySurface` (`onCopy`), falling back cleanly to `selection.toString()`.
-  - `client/web/toolbar.ts` — floating selection bar rendered inside a `ShadowRoot` attached to a dedicated host element on `document.body` (`data-paseo-chat-annotations-root`), with the comment `<textarea>` slotted in light DOM (`<slot name="input">`) so Paseo's global keyboard shortcuts (`editable: false` guard) and CJK IME composition work without interference. Reads live theme colors from Paseo's CSS variables / plugin `theme` callback so dark & light themes stay crisp.
+  - `client/web/toolbar.ts` — floating selection bar rendered inside a `ShadowRoot` attached to a dedicated host element on `document.body` (`data-paseo-chat-annotations-root`), with the comment `<textarea>` slotted in light DOM (`<slot name="input">`) so Paseo's global keyboard shortcuts (`editable: false` guard) and CJK IME composition work without interference. Defaults to **below** the selection (`25c056b`) to naturally avoid `better-paseo`'s above-selection bar, stacks cleanly outside `[data-bcselectionbar]` when flipping at the bottom edge, and protects non-empty editor drafts (`hasDraft()`) from accidental outside clicks (dismissible via Escape or Cancel; empty editor still closes on outside click). Reads live theme colors from Paseo's CSS variables / plugin `theme` callback so dark & light themes stay crisp.
   - `client/web/index.ts` — single entry gated on `Platform.OS === "web" && typeof globalThis.document !== "undefined"`; returns full idempotent cleanup removing all listeners and shadow host.
 - **Strictly Forbidden**: `globalThis.__r`, `document.scripts`, `__reactFiber$`, `useDraftStore`, `pluginRegistry`, `textarea[data-composer-input]`, ProseMirror DOM mutation, synthetic Enter/Send button clicks.
 
@@ -176,13 +177,35 @@ Keep agent-facing prompt formatting clean, predictable, and safe against nested 
 
 - Official runtime translations: `defineTranslations({ resources: { en, "zh-CN": zhCN } })` in `client/messages.ts` with `"resolveJsonModule": true` in `tsconfig.json`.
 - React Native surfaces (`client/pill.tsx`) use `useTranslation(messages)`; host descriptors (`addComposerPillItem`, `addAttachmentSource`) use `messages.message(...)`; the web selection toolbar uses `client.i18n.t(messages, ...)`.
+- **Verified Paseo `0.23.0` `PluginTranslationRuntime` Runtime Invariants (confirmed in Stage 5 live testing, `90821c0` & `e913256`)**:
+  1. **Method `this` binding required**: `PluginTranslationRuntime.prototype.t` internally calls `this.resolve(...)`. **Never** extract or destructure `client.i18n.t` into a standalone function reference; always invoke it as `client.i18n.t(...)` (or wrap in an arrow function `(key, args) => client.i18n.t(messages, key, args)`).
+  2. **No `i18n.t()` during cleanup / hidden / disposed paths**: On plugin reload or stop, Paseo `0.23.0` disposes `PluginTranslationRuntime` **before** running the plugin's cleanup callback. Calling `client.i18n.t()` after stop throws `"Plugin translations have stopped"` and can abort DOM listener/shadow-host teardown. Always short-circuit before touching `client.i18n` when `disposed` or hidden.
 - **Cross-platform behavior**:
   - Desktop (macOS / Windows Electron) & Web browser (`Platform.OS === "web"`): Full selection toolbar + composer attachments + composer pill popover + Ask in new chat.
   - iOS / Android (`Platform.OS !== "web"`): `client/web` is a clean no-op; RN composer pill popover and `+` attachment source remain fully functional and crash-free (zero DOM globals outside `client/web/`).
 
 ---
 
-### 3.8 Inline Highlights Scope (Locked Decision)
+### 3.8 Desktop In-Transcript Annotation Marks — ZCode-Style Architecture (Locked Post-MVP Plan: Stages 8A–8C)
 
-> **Locked Product Decision #3 (Confirmed `2026-12-29` — Option A):**
-> - Defer inline CSS Custom Highlight API tinting to **Stage 8 (Post-MVP)** so Stages 1–7 deliver rock-solid selection, commenting, native Enter/Send, pill editing, and Ask-in-new-chat across all 3 hosts first (avoiding virtualized-list reflow & wrong-word matching bugs seen in `paseo-annotations` issues #1 and #3).
+> **Locked Product & Architecture Decision (`2026-12-30`):**
+> - Upgrades the earlier placeholder "CSS Custom Highlight API" idea into a full **ZCode-inspired non-intrusive annotation mark system** (`https://github.com/zai-org/ZCode`, `Apache-2.0`), scheduled **strictly right after Stage 7 (3-host rollout) and strictly BEFORE Mobile (Stage 9)**.
+> - **License transition (`Stage 8A`)**: Switch repo from `MIT` → `Apache-2.0` (`LICENSE` + `package.json` `"license": "Apache-2.0"` + `NOTICE.md` attributing `zai-org/ZCode` and preserving relevant Apache-2.0 notices + modification headers in adapted files). Verified `2026-12-30` that Paseo itself is `Apache-2.0` and Paseo Plugin Registry fully accepts `Apache-2.0`.
+
+**Key verified adaptations from `zai-org/ZCode` to Paseo `0.23.0` (do NOT copy ZCode DOM assumptions verbatim):**
+1. **Message-root Text Anchor (`client/web/text-anchor.ts`, adapted from ZCode `textAnchor.ts`)**:
+   - ZCode uses `[data-conversation-selectable]` and `diffs-container` Shadow DOM code blocks; **Paseo `0.23.0` uses neither** (Paseo renders Markdown & `<pre>` code blocks in light DOM inside `[data-message-id]` / `[data-testid="assistant-message"]` / `[data-testid="user-message"]`).
+   - Anchor against the message content root (`[data-testid="assistant-message"]` / `[data-testid="user-message"]`, falling back to `[data-message-id]`) using `{ start: number; end: number; normalizedText: string }` stored as an **optional `textAnchor` field on `AnnotationSchema`** (preserving `ANNOTATION_STORE_VERSION = 1` backward compatibility).
+   - Restoration strictly verifies `normalizeSelectionText(range.toString()) === anchor.normalizedText` — if a virtualized row is unmounted or content changed, return `null` (never draw on the wrong phrase).
+   - Visual line merging (`getSelectionLineRects`): merge rects sharing the same non-inline block ancestor with vertical overlap > 50% of the shorter rect, clip to horizontally scrollable `<pre>` / table containers, and extend `<li>` first-line left edge to cover list markers.
+2. **Zero-Mutation `document.body` Clipped Shadow DOM Overlay (`client/web/marks-overlay.ts`)**:
+   - Unlike ZCode (which owns its React timeline and portals marks into `[data-v4-timeline-message-layer]`), our plugin **must NOT inject child nodes into Paseo's React-managed `[data-testid="agent-chat-scroll"]` subtree**.
+   - Host all marks in a dedicated `document.body` Shadow DOM container (`data-paseo-chat-annotations-marks-root`, scoped per `hostId`), with a `position: fixed; overflow: hidden; pointer-events: none` clipping frame aligned to each owned `[data-testid="agent-chat-scroll"]`'s `getBoundingClientRect()`.
+   - Zero Paseo DOM mutation, natural viewport/scroll-container clipping (marks never bleed over headers or composers), zero `MutationObserver` self-trigger loop, and strict multi-host + split-pane isolation via `target-resolver.ts`.
+   - Recompute via `requestAnimationFrame` coalescing on `chatScroll` passive scroll, capture-phase scroll inside `<pre>`/tables, `ResizeObserver` / window resize, and `MutationObserver` on `chatScroll`.
+3. **Visual & Interaction Contract**:
+   - **Underlines**: solid underline for annotations with a non-empty comment; dashed underline for quote-only annotations.
+   - **18px numbered corner badge**: positioned at the top-right end of the annotation's last (or first/end) line; **only the upper ~14px protruding above the text line accepts `pointer-events: auto`** so selecting body text beneath is never obstructed. Numbering matches the composer annotation order (`#1..#N`).
+   - **Temporary draft tint**: while the comment editor is open for a frozen selection, paint a soft temporary highlight tint over the selection's line rects so the user keeps visual context even after focusing the `<textarea>` collapses the browser selection.
+   - **In-place edit & delete + 6-second Undo (`Stage 8C`)**: clicking a pending numbered badge opens the toolbar in edit mode anchored to the badge (clearing comment keeps quote-only; explicit Delete button removes it and offers a 6-second Undo action that restores the annotation with its preserved `id` and `textAnchor`).
+   - **Sent-state gray badges (`Stage 8C`)**: session-scoped in client memory (capped at 30 per agent; never bloats daemon `annotations.json`), rendering sent annotations as muted gray numbered badges with a hover tooltip previewing the sent comment/quote.

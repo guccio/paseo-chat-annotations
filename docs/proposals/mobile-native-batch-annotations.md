@@ -1,9 +1,9 @@
 # Proposal: Mobile Native Batch Annotations (Post-MVP Roadmap Candidate)
 
-- **Status**: `APPROVED FOR POST-MVP — Adopted as Stage 8A in docs/02-phased-plan-and-workflow.md` *(zero impact on Stages 4–7 execution)*
+- **Status**: `APPROVED FOR POST-MVP — Adopted as Stage 9 in docs/02-phased-plan-and-workflow.md` *(reordered strictly after Desktop ZCode-style marks Stages 8A–8C per user priority `2026-12-30`; zero impact on Stages 6–7)*
 - **Author**: Stage 3 Review Session (`2026-12-30`)
 - **Peer Reviewed & Locked By**: Chief Architect / Master Planner (`2026-12-30`)
-- **Roadmap Slot**: **Stage 8A (Post-MVP)** — scheduled ahead of Desktop Inline Highlights (**Stage 8B**) and Registry Publication (**Stage 9**)
+- **Roadmap Slot**: **Stage 9 (Post-MVP — Mobile, strictly last before Registry Stage 10)** — scheduled after Desktop ZCode-style marks (**Stages 8A–8C**)
 
 > **Truthfulness legend (same contract as `docs/01`):**
 > - **Verified fact**: Confirmed directly against `@getpaseo/plugin@0.23.0` `.d.ts`, `@getpaseo/client@0.23.0` `.d.ts`, `@getpaseo/protocol@0.23.0` schemas, or real device runtime testing.
@@ -178,8 +178,8 @@ All 5 open decisions were audited against `@getpaseo/plugin@0.23.0`, `@getpaseo/
   - Keep the 0-pending Pill mobile-only (zero Desktop clutter), but once `AnnotationsPopover` is open, show the `+ Add` header button on all platforms (gives Desktop keyboard/Paste-quote parity with zero extra branching).
 - **D4 — Optional `/annotate` Slash Command → Locked: `Skip (Hard Technical Veto)`**:
   - Verified in Paseo `0.23.0` (`paseo-plugin` skill & `index-*.js` `removePluginCommandAttachments`): Paseo **disables plugin client slash commands whenever the composer already has attachments**. Because our plugin attaches composer chips on annotation `#1`, `/annotate` would fail on annotation `#2` and break batch annotating. Omitted permanently.
-- **D5 — Roadmap Ordering → Locked: `Stage 8A (before Stage 8B Desktop Inline Highlights)`**:
-  - Scheduled right after Stage 7 (3-host rollout) as **Stage 8A**, ahead of Desktop Inline Highlights (**Stage 8B**).
+- **D5 — Roadmap Ordering → Updated `2026-12-30`: `Stage 9 (Strictly after Desktop Stages 8A–8C)`**:
+  - Per user's explicit priority ("mobile is always last, after desktop"), ZCode-style desktop in-transcript marks (**Stages 8A–8C**) run immediately after Stage 7, and Mobile Native Batch Annotations runs next as **Stage 9**, ahead of Registry Publication (**Stage 10**).
 
 ### Additional Implementation Edge Cases Locked During Peer Review (`2026-12-30`)
 1. **Timeline page budget (`limit: 50`) & `epoch` guard**: Heavy tool-call turns can consume most of a `limit: 30` window; fetch `limit: 50` (with `projection: "projected"`, `wholeTurns: true`), check `payload.error`, reset pagination cleanly if `payload.epoch` changes during "Load older", and include a 1-tap `Refresh` button.

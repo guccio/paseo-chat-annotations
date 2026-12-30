@@ -74,11 +74,11 @@ paseo plugin update chat-annotations
 
 *(Note: Paseo also accepts full URL form `https://github.com/guccio/paseo-chat-annotations.git --ref main`, and `paseo plugin add` is an alias for `paseo plugin install`.)*
 
-## 4. Registry Publishing Checklist (Optional — Stage 9)
+## 4. Registry Publishing Checklist (Optional — Stage 10)
 
-Verified against `https://paseo.sh/docs/plugins/publishing.md`:
+Verified against `https://paseo.sh/docs/plugins/publishing.md` and `getpaseo/plugins/REVIEW.md`:
 
-- Clean MIT `LICENSE` and `NOTICE.md` (only if attributing any MIT-derived code/patterns).
+- Clean `Apache-2.0` `LICENSE` (migrated in Stage 8A, matching Paseo's own license) and `NOTICE.md` (crediting `zai-org/ZCode` and preserving required Apache-2.0 §4 attribution notices), both included in `package.json` `files`.
 - Accurate `requirements.paseo` (`>=0.23.0`) matching actual APIs used.
 - `OVERVIEW.md` (and optional `OVERVIEW.zh-CN.md`): plain facts, sentence case, covering (1) what it does, (2) how it works, (3) setup/requirements, (4) data/permissions/limits — **must NOT contain `paseo plugin add`, `npm install`, or `npm i`**, badges, changelogs, or marketing.
 - `icon` PNG inside package, default English `media` screenshots (`Settings → Language → English`), localized `translations["zh-CN"].media` screenshots, all asset folders listed in `package.json` `files`.

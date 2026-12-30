@@ -1,6 +1,6 @@
 # Phased Development & Review Plan (Finalized in Stage 0)
 
-Last updated: `2026-12-30` (Stage 5 reviewed & accepted).
+Last updated: `2026-12-30` (Stage 5 reviewed & polished; Post-MVP reordered: ZCode-style desktop marks Stages 8A–8C before Mobile Stage 9).
 
 ## 1. Collaboration Contract (Fast Execution + Flagship Review)
 
@@ -24,12 +24,14 @@ Last updated: `2026-12-30` (Stage 5 reviewed & accepted).
 | 2 | Daemon JSON persistence (`server.dataDir`), RPC handlers, real Paseo `0.23.0` load test | `done` | `147f048` + review fix `dc2373a` — `npm run typecheck` exit 0, `npm test` 29/29 passed (16 shared + 13 server-store/handlers), `rg` audits 0 hits (no `"DOM"`, no forbidden hacks, no `server.paseo`), live `paseo plugin reload chat-annotations` & `paseo plugin ls chat-annotations` `STATUS: running` with empty `ERROR`, clean stop/ready logs, `~/.paseo/plugin-data/chat-annotations` verified; review fix added `loadPromise` failure reset + Windows transient `EPERM`/`EACCES`/`EBUSY` rename retry |
 | 3 | Client core: i18n (`en`/`zh-CN`), host/agent directory, client store & composer attachment sync | `done` | `92beaa7` + review fix `390ae84` — `npm run typecheck` exit 0, `npm test` 45/45 passed (16 shared + 13 server-store + 16 composer-sync/store/directory), `rg` audits 0 hits (DOM, forbidden hacks, `"DOM"` in `tsconfig.json`), live `paseo plugin reload chat-annotations` & `paseo plugin ls chat-annotations` `STATUS: running` with empty `ERROR`, clean stop/ready logs; review fix replaced ephemeral `mutatingKeys` with convergence-tracked `pendingUpserts`/`pendingRemoves`/`pendingStoreRemovals` for immutable/intermediate `PluginComposer` snapshots and narrowed `AnnotationStore.loadAgent` staleness check to per-agent revision. *(Manual GUI check pending user visual confirmation: Paseo Desktop composer `+` menu shows localized `"Chat Annotations"` / `"聊天注释"`.)* |
 | 4 | Cross-platform RN composer pill & management popover (edit/delete/clear/Send now/Insert text) | `done` | `21fe463` + review fix `60cab49` — `npm run typecheck` exit 0, `npm test` 45/45 passed, `rg` audits 0 hits (DOM, forbidden hacks, `"DOM"` in `tsconfig.json`, hardcoded colors), `en`/`zh-CN` 26-key exact parity, live `paseo plugin reload chat-annotations` & `paseo plugin ls chat-annotations` `STATUS: running` with empty `ERROR`, clean stop/ready logs; review fix matched `@getpaseo/client@0.23.0` exact non-agent queue error (`without an agent sender` / `HostFeatureUnsupportedError`), added synchronous `busyRef` guard against same-frame double-taps, reordered `handleInsertAsText` to `close()` before best-effort `composer.focus()` with separate `clearFailed` toast, and chained `composerSync.syncAgent(agentId)` after `loadAgent` resolves even when empty. *(Manual GUI check pending user visual confirmation — best verified alongside Stage 5 once selection toolbar can create annotations interactively.)* |
-| 5 | Minimal web selection boundary (`client/web/`), zero-fiber target resolver & shadow-DOM toolbar | `done` | `86a46a9` + review fixes `e913256`, `90821c0` — `npm run typecheck` exit 0 (no `"DOM"` in `tsconfig.json`), `npm test` 57/57 passed (4 suites incl. 12 in `tests/target-resolver.test.ts`), DOM audit (excl. `client/web/**`) 0 hits, forbidden-hack audit 0 hits, `en`/`zh-CN` 40-key exact parity, `quote-notes` disabled, double live `paseo plugin reload chat-annotations` confirmed `STATUS: running` with empty `ERROR` and 0 new `main.log` cleanup errors; review fixes caught & fixed: (1) Paseo `0.23.0` reload `AggregateError: Plugin cleanup failed` (`PluginTranslationRuntime` stops before cleanup runs — removed `i18n.t()` from hidden/disposed `syncBusyState`), (2) `const fn = client.i18n.t; fn(...)` detached `this` causing `Uncaught TypeError: Cannot read properties of undefined (reading 'resolve')` on every text selection (fixed to invoke `i18n.t(...)` as a method on `client.i18n`), (3) busy-state outside-click guard & monotonic `sessionId` async-race guard, window-level `mouseup`/`pointercancel`/`blur` + `dragstart`/`contextmenu` pointer reset, selection-key-only `keyup` guard, Safari/Chromium `compositionstart`/`compositionend` IME guard, `::slotted(textarea)` CSS cascade & foreground contrast guards, triple-click `endOffset === 0` copy target fallback, and Path C `mainPanes[0].activeTabId` preference. *(Awaiting user GUI confirmation after `90821c0` reload.)* |
+| 5 | Minimal web selection boundary (`client/web/`), zero-fiber target resolver & shadow-DOM toolbar | `done` | `86a46a9` + review fixes `e913256`, `90821c0` + UX polish `25c056b` — `npm run typecheck` exit 0 (no `"DOM"` in `tsconfig.json`), `npm test` 57/57 passed (4 suites incl. 12 in `tests/target-resolver.test.ts`), DOM audit (excl. `client/web/**`) 0 hits, forbidden-hack audit 0 hits, `en`/`zh-CN` 40-key exact parity, `quote-notes` disabled, double live `paseo plugin reload chat-annotations` confirmed `STATUS: running` with empty `ERROR` and 0 new `main.log` cleanup errors; review fixes caught & fixed `PluginTranslationRuntime` stop-before-cleanup throw (`e913256`) and detached `i18n.t` `this` binding (`90821c0`); `25c056b` placed toolbar below selection with `[data-bcselectionbar]` flip avoidance for `better-paseo` and added `hasDraft()` outside-click draft protection. |
 | 6 | "Ask in new chat" (`agents.create` + `workspaceLayout.open`) & E2E edge-case hardening | `pending` | — |
 | 7 | 3-host rollout (2× macOS `0.23.0` + Windows `0.23`), disable `quote-notes`, cross-host verification | `pending` | — |
-| 8A | *(Optional / Post-MVP)* Mobile native batch annotations (Tap-to-Quote + Paste in RN bottom sheet) | `optional` | Approved in planning review (`2026-12-30`, D1=M1, D2=In-Sheet, D3=Popover parity, D4=Skip, D5=Before 8B); spec in `docs/proposals/mobile-native-batch-annotations.md` |
-| 8B | *(Optional / Post-MVP)* Desktop inline chat highlights via CSS Custom Highlight API | `optional` | Deferred to Post-MVP (Locked Product Decision #3 — Option A) |
-| 9 | *(Optional / Post-MVP)* Paseo Plugin Registry publication prep (`OVERVIEW.md`, icons, screenshots) | `optional` | — |
+| 8A | *(Post-MVP — Desktop Priority 1)* Apache-2.0 migration (`NOTICE.md`), optional `textAnchor` schema & ZCode-adapted Range/line-rect engine | `planned` | Approved `2026-12-30` — adapts `zai-org/ZCode` `textAnchor.ts` algorithm for Paseo DOM without `"DOM"` lib |
+| 8B | *(Post-MVP — Desktop Priority 2)* ZCode-style non-intrusive Shadow-DOM marks overlay (solid/dashed underlines, 18px numbered corner badges, active-draft tint) | `planned` | Approved `2026-12-30` — `document.body` clipped overlay, zero Paseo DOM mutation |
+| 8C | *(Post-MVP — Desktop Priority 3)* Badge click in-place edit/delete, 6-second Undo & session-scoped sent-state gray hover preview | `planned` | Approved `2026-12-30` |
+| 9 | *(Post-MVP — Mobile, strictly last)* Mobile native batch annotations (Tap-to-Quote + Paste in RN bottom sheet) | `optional` | Approved `2026-12-30` (D1=M1, D2=In-Sheet, D3=Popover parity, D4=Skip); moved strictly after Desktop Stages 8A–8C per user priority; spec in `docs/proposals/mobile-native-batch-annotations.md` |
+| 10 | *(Optional / Post-MVP)* Paseo Plugin Registry publication prep (`OVERVIEW.md`, icons, screenshots, Apache-2.0 + `NOTICE.md`) | `optional` | — |
 
 ---
 
@@ -226,11 +228,97 @@ Last updated: `2026-12-30` (Stage 5 reviewed & accepted).
 
 ---
 
-### Stage 8A *(Optional / Post-MVP)* — Mobile Native Batch Annotations (Tap-to-Quote + Paste)
+### Stage 8A *(Post-MVP — Desktop Priority 1)* — Apache-2.0 Migration, `textAnchor` Schema & Range/Line-Rect Engine
 
-> Full rationale & API verification: [docs/proposals/mobile-native-batch-annotations.md](./proposals/mobile-native-batch-annotations.md) (peer-reviewed & locked `2026-12-30`: D1=M1, D2=In-Sheet, D3=All-platform `+ Add` inside Popover, D4=No `/annotate` slash command, D5=Scheduled before Stage 8B).
+- **Inputs**: Stages 1–7 committed & reviewed; `docs/01-official-api-and-architecture.md` (§1, §3.8).
+- **Allowed Files**:
+  - `LICENSE` (replace MIT with official Apache License 2.0 text)
+  - `NOTICE.md` (new: attribution to `zai-org/ZCode` under Apache-2.0 + preserved upstream notice details)
+  - `package.json` (`"license": "Apache-2.0"`, add `"NOTICE.md"` to `"files"`)
+  - `shared/types.ts` (add optional `AnnotationTextAnchorSchema`: `{ start: nonneg int, end: pos int (end > start), normalizedText: non-empty string }`, optional `textAnchor` field on `AnnotationSchema` & `AddAnnotationInputSchema`; keep `ANNOTATION_STORE_VERSION = 1` backward compatible!)
+  - `server/store.ts`, `server/handlers.ts` (pass through & persist optional `textAnchor` cleanly)
+  - `client/annotation-store.ts` (accept optional `textAnchor` in `add()`)
+  - `client/web/dom-types.ts` (add minimal structural types needed for `TreeWalker`, `Range.getClientRects()`, `Range.isPointInRange()`, `createRange()`, `getComputedStyle`)
+  - `client/web/text-anchor.ts` (adapted from `zai-org/ZCode` `packages/ui/src/selection-comment/textAnchor.ts` with Apache-2.0 modification header: `normalizeSelectionText`, `describeSelectionTextAnchor`, `resolveSelectionTextAnchor`, `getSelectionLineRects` anchored to Paseo message root — NO `[data-conversation-selectable]`, NO `diffs-container` Shadow DOM assumptions, NO `"DOM"` in `tsconfig.json`)
+  - `client/web/selection.ts`, `client/web/index.ts` (capture optional `textAnchor` when creating a selection and pass it to `annotationStore.add(...)`)
+  - `tests/text-anchor.test.ts` (Vitest unit tests with lightweight mock DOM nodes/ranges covering: offset capture & restore with duplicate phrases in one message, verification mismatch returning `null`, cross-element inline formatting merging on same visual line, separate table cells NOT merging, scrollable `<pre>` clipping, `<li>` list-marker left extension, backward-compatible store loading without `textAnchor`)
+  - `tests/shared.test.ts` (add test asserting legacy `annotations.json` without `textAnchor` parses cleanly under `AnnotationStoreDataSchema`)
+- **Explicit Non-Goals & Forbidden Actions**:
+  - Do NOT build the visual overlay DOM (`marks-overlay.ts`) or badge click editing yet (deferred to Stages 8B & 8C).
+  - Do NOT bump `ANNOTATION_STORE_VERSION` (must remain `1` so existing persisted annotations stay intact).
+  - Do NOT add `"DOM"` to `tsconfig.json` or write `/// <reference lib="dom" />`.
+  - Do NOT touch `client/pill.tsx` or any mobile UI.
+- **Objective Acceptance Checks**:
+  1. `npm run typecheck` exits `0` (no `"DOM"` in `tsconfig.json`).
+  2. `npm test` exits `0` (all prior tests + `tests/text-anchor.test.ts` + backward-compatibility schema test).
+  3. Cross-platform DOM audit excluding `client/web/` returns **0 hits**; forbidden-hack audit returns **0 hits**.
+  4. `LICENSE` is Apache-2.0, `NOTICE.md` exists and is listed in `package.json` `files`, `client/web/text-anchor.ts` contains clear Apache-2.0 attribution/modification notice.
+  5. `paseo plugin reload chat-annotations && paseo plugin ls chat-annotations` shows `STATUS: running`, empty `ERROR`.
 
-- **Inputs**: Stages 1–7 committed & reviewed (strictly Post-MVP — do NOT start before Stage 7 completes).
+---
+
+### Stage 8B *(Post-MVP — Desktop Priority 2)* — ZCode-Style Non-Intrusive Marks Overlay (Underlines, Badges & Draft Tint)
+
+- **Inputs**: Stage 8A committed & reviewed; `docs/01-official-api-and-architecture.md` (§3.8).
+- **Allowed Files**:
+  - `client/web/dom-types.ts` (add `ResizeObserver` / `MutationObserver` / `requestAnimationFrame` narrow types if not yet present)
+  - `client/web/selectors.ts` (add any mark-container or scrollable-code selector constants if needed)
+  - `client/web/marks-overlay.ts` (dedicated `document.body` Shadow DOM overlay host `data-paseo-chat-annotations-marks-root` scoped per `hostId`, `position: fixed; overflow: hidden; pointer-events: none` clipping frame aligned to each owned `[data-testid="agent-chat-scroll"]`'s `getBoundingClientRect()`:
+    - Solid underline for annotations with non-empty comment; dashed underline for quote-only annotations.
+    - 18px circular/pill numbered corner badge (`#1..#N` matching composer annotation order) with ONLY the upper ~14px protruding above the text line accepting `pointer-events: auto` (so body text selection is never obstructed).
+    - Temporary soft background tint over the frozen selection's line rects while the comment editor is open (retaining visual context after focusing `<textarea>` collapses native browser selection).
+    - rAF-coalesced re-measurement on `chatScroll` passive scroll, capture-phase scroll inside `<pre>`/tables, `ResizeObserver`/window resize, and `MutationObserver` on `chatScroll` for virtualized row mount/unmount & streaming updates.
+    - Multi-host + split-pane safe via `target-resolver.ts`; clean full teardown on `dispose()` without calling `client.i18n.t()`!)
+  - `client/web/toolbar.ts` (expose active draft anchor/rect lifecycle callback so `marks-overlay.ts` paints/clears the temporary draft tint cleanly)
+  - `client/web/index.ts` (wire `MarksOverlayController` lifecycle, subscribe to `annotationStore`, clean up on unload)
+  - `tests/marks-overlay.test.ts` (Vitest unit tests covering: solid vs dashed variant classification, viewport clipping math, multi-host skipping of foreign `serverId` scroll containers, unmounted row returning no mark without error, clean `dispose()` removing listeners/observers/host)
+- **Explicit Non-Goals & Forbidden Actions**:
+  - Do NOT mutate Paseo's `[data-testid="agent-chat-scroll"]` DOM subtree (overlay MUST live on `document.body`).
+  - Do NOT implement badge-click edit mode, 6-second Undo, or sent-state gray hover badges yet (Stage 8C).
+  - Do NOT call `client.i18n.t()` inside cleanup/disposed paths; never detach `client.i18n.t`.
+  - Do NOT add `"DOM"` to `tsconfig.json`.
+- **Objective Acceptance Checks**:
+  1. `npm run typecheck` exits `0`; `npm test` exits `0` (including `tests/marks-overlay.test.ts`).
+  2. Cross-platform DOM audit (excl. `client/web/**`) & forbidden-hack audit both return **0 hits**.
+  3. Live Desktop `0.23.0` E2E verification (light + dark theme, single-pane + split-pane):
+     - Opening the comment editor paints a soft temporary tint on the selected text while typing in `<textarea>`; closing clears it.
+     - Saved annotations render solid underline (with comment) or dashed underline (quote-only) + 18px `#1..#N` corner badge.
+     - Scrolling chat clips marks cleanly at the chat viewport edges (no bleed over header/composer); virtualized rows unmount/remount cleanly without ghost marks.
+     - Selecting text right underneath/across an underlined passage works normally without the badge blocking selection.
+     - Double `paseo plugin reload chat-annotations` leaves zero leaked overlay roots and zero `main.log` errors.
+
+---
+
+### Stage 8C *(Post-MVP — Desktop Priority 3)* — Badge In-Place Edit/Delete, 6-Second Undo & Sent-State Gray Hover Preview
+
+- **Inputs**: Stage 8B committed & reviewed; `docs/01-official-api-and-architecture.md` (§3.8).
+- **Allowed Files**:
+  - `client/web/toolbar.ts` (add **edit mode** anchored to clicked badge rect: pre-filled comment, clearing comment saves as quote-only without deleting, explicit **Delete** button; add compact 6-second **Undo** toast/pill inside Shadow DOM)
+  - `client/web/marks-overlay.ts` (wire badge click → `onActivateBadge(annotationId, badgeRect)`; render session-scoped **sent-state muted gray numbered badges** with hover tooltip showing original comment/quote, capped at 30 per agent in memory)
+  - `client/web/index.ts` (coordinate badge edit/delete, 6-second Undo re-adding with preserved `id` + `textAnchor`, and capture sent annotations into session-scoped `sentMarks` right before `Send now` / native composer submit reconciliation)
+  - `client/composer-sync.ts`, `client/pill.tsx` *(minimal read-only/callback hook only if needed to notify `sentMarks` on `Send now` or composer submit — keep zero DOM in both files!)*
+  - `client/locales/en.json`, `client/locales/zh-CN.json` (localized edit/delete/undo/sent-hover labels, exact key parity)
+  - `tests/sent-marks-undo.test.ts` (Vitest unit tests covering: 6-second undo window restore & timeout expiry, sent-marks per-agent cap 30, clearing comment in edit mode preserves quote-only instead of deleting)
+- **Explicit Non-Goals & Forbidden Actions**:
+  - Do NOT persist sent-state marks to daemon `annotations.json` (strictly session-scoped in client memory).
+  - Do NOT introduce any DOM globals into `client/composer-sync.ts` or `client/pill.tsx`.
+  - Do NOT add `"DOM"` to `tsconfig.json`.
+- **Objective Acceptance Checks**:
+  1. `npm run typecheck` exits `0`; `npm test` exits `0` (including `tests/sent-marks-undo.test.ts`).
+  2. Cross-platform DOM audit (excl. `client/web/**`) & forbidden-hack audit both return **0 hits**; `en`/`zh-CN` exact key parity.
+  3. Live Desktop `0.23.0` E2E verification:
+     - Clicking `#1` badge opens in-place edit popover; editing comment updates both underline (solid/dashed) and composer chip; clearing comment keeps quote-only.
+     - Deleting from badge editor removes the mark & composer chip and shows a 6-second **Undo** bar; clicking Undo restores the annotation, underline, badge, and composer chip.
+     - Sending annotations (via native Enter/Send or Pill **Send now**) transitions their marks to muted gray badges; hovering a gray badge displays the sent comment/quote tooltip.
+     - Reloading plugin clears session-scoped gray marks cleanly with zero errors.
+
+---
+
+### Stage 9 *(Post-MVP — Mobile, Strictly After Desktop Stages 8A–8C)* — Mobile Native Batch Annotations (Tap-to-Quote + Paste)
+
+> Full rationale & API verification: [docs/proposals/mobile-native-batch-annotations.md](./proposals/mobile-native-batch-annotations.md) (peer-reviewed & locked `2026-12-30`: D1=M1, D2=In-Sheet, D3=All-platform `+ Add` inside Popover, D4=No `/annotate` slash command; reordered strictly after Desktop Stages 8A–8C per user priority `2026-12-30`).
+
+- **Inputs**: Stages 1–8C committed & reviewed (mobile is explicitly last priority after desktop features).
 - **Allowed Files**:
   - `client/markdown-blocks.ts` (pure Markdown block segmenter: fenced code blocks ` ``` `/`~~~` atomic, tables atomic, lists, heading merged with immediately following plain paragraph when present else standalone, paragraphs; zero RN/DOM/third-party deps)
   - `client/mobile-picker.tsx` (React Native Tap-to-Quote recent-message picker + Paste/Custom mode + collapsible editable quote trimmer pre-clamped to `MAX_QUOTE_LENGTH` + `Add & Continue` batch loop; factory-injected dependencies, zero module-level singletons)
@@ -252,16 +340,9 @@ Last updated: `2026-12-30` (Stage 5 reviewed & accepted).
 
 ---
 
-### Stage 8B *(Optional / Post-MVP)* — Desktop Inline Chat Highlights
+### Stage 10 *(Optional / Post-MVP)* — Paseo Plugin Registry Publication
 
-- **Scope**: `client/web/highlights.ts` using the CSS Custom Highlight API (`CSS.highlights`) to softly tint quoted passages in visible `[data-message-id]` rows without mutating Paseo's message DOM.
-- **Guardrails**: Gracefully ignore unmounted virtualized rows; clear highlights immediately when annotations are sent or removed; isolate highlight names per host (`paseo-chat-annotations-<hostId>`) so multi-host tinting never collides (`paseo-annotations` issue #1).
-
----
-
-### Stage 9 *(Optional / Post-MVP)* — Paseo Plugin Registry Publication
-
-- **Scope**: `OVERVIEW.md`, `OVERVIEW.zh-CN.md` (plain facts, sentence case, zero `paseo plugin add` / `npm install` commands per `publishing.md`), `assets/icon.png`, English default `media` + `translations["zh-CN"].media` screenshots, `NOTICE.md` (if any MIT patterns/code attributed), `package.json` `files` audit, and PR to Paseo Plugin Registry.
+- **Scope**: `OVERVIEW.md`, `OVERVIEW.zh-CN.md` (plain facts, sentence case, zero `paseo plugin add` / `npm install` commands per `publishing.md`), `assets/icon.png`, English default `media` + `translations["zh-CN"].media` screenshots, verified `Apache-2.0` `LICENSE` + `NOTICE.md` (crediting `zai-org/ZCode`), `package.json` `files` audit (`npm pack --dry-run`), and PR to Paseo Plugin Registry (`getpaseo/plugins`).
 
 ---
 
