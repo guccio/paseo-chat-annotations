@@ -121,11 +121,21 @@ function extractSelectionQuote(
         cancelable: true,
         clipboardData,
       });
-      const dispatchTarget =
-        asElement(range.commonAncestorContainer) ?? chatScrollEl;
+      const commonEl = asElement(range.commonAncestorContainer);
+      const startEl = asElement(range.startContainer);
+      const endEl = asElement(range.endContainer);
+      const startAssistant = startEl?.closest(SELECTORS.ASSISTANT_MESSAGE) ?? null;
+      const dispatchTarget = commonEl?.closest(SELECTORS.ASSISTANT_MESSAGE)
+        ? commonEl
+        : startAssistant &&
+            (endEl?.closest(SELECTORS.ASSISTANT_MESSAGE) === startAssistant ||
+              range.endOffset === 0)
+          ? startEl!
+          : (commonEl ?? startEl ?? chatScrollEl);
       dispatchTarget.dispatchEvent(copyEvent);
       if (copyEvent.defaultPrevented) {
-        const plain = copyEvent.clipboardData?.getData("text/plain") ?? "";
+        const plain =
+          (copyEvent.clipboardData ?? clipboardData).getData("text/plain") ?? "";
         const normalized = normalizeSelectedText(plain);
         if (normalized.length > 0) {
           return normalized;

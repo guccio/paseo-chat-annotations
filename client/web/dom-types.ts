@@ -151,7 +151,9 @@ export interface WebStyleElement extends WebElement {
 export interface WebRange {
   readonly collapsed: boolean;
   readonly startContainer: WebNode;
+  readonly startOffset?: number;
   readonly endContainer: WebNode;
+  readonly endOffset?: number;
   readonly commonAncestorContainer: WebNode;
   getBoundingClientRect(): WebDOMRect;
   getClientRects(): WebDOMRectList;

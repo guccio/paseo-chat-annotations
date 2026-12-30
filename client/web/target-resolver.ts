@@ -199,7 +199,9 @@ export function resolveSelectionTarget(
         }
       }
       paneId = mainPanes[0]!.id;
-      agentId = readAgentIdFromTab(layout, layout.focusedTabId);
+      agentId =
+        readAgentIdFromTab(layout, mainPanes[0]!.activeTabId) ??
+        readAgentIdFromTab(layout, layout.focusedTabId);
       if (!agentId) {
         return null;
       }

@@ -393,6 +393,47 @@ describe("resolveSelectionTarget", () => {
       )?.agentId,
     ).toBe("agt_1");
 
+    // Still resolves the single main pane's active agent tab even if Explorer holds focus.
+    const explorerFocusedLayout: PluginWorkspaceLayoutState = {
+      panes: [
+        { id: "pane_1", kind: "main", tabIds: ["tab_1"], activeTabId: "tab_1" },
+        { id: "pane_exp", kind: "explorer", tabIds: ["tab_file"], activeTabId: "tab_file" },
+      ],
+      tabs: [
+        {
+          id: "tab_1",
+          paneId: "pane_1",
+          panelId: "paseo/agent",
+          params: { agentId: "agt_1" },
+          locations: ["workspace"],
+          title: "Agent 1",
+          modified: false,
+        },
+        {
+          id: "tab_file",
+          paneId: "pane_exp",
+          panelId: "paseo/file",
+          params: { path: "README.md" },
+          locations: ["explorer"],
+          title: "README.md",
+          modified: false,
+        },
+      ],
+      focusedPaneId: "pane_exp",
+      focusedTabId: "tab_file",
+      explorer: { visible: true },
+    };
+    expect(
+      resolveSelectionTarget(
+        text,
+        text,
+        makeContext({
+          layout: explorerFocusedLayout,
+          countVisibleChatScrolls: () => 1,
+        }),
+      )?.agentId,
+    ).toBe("agt_1");
+
     // Rejected when multiple chat scrolls are visible.
     expect(
       resolveSelectionTarget(

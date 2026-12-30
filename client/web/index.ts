@@ -44,6 +44,22 @@ export interface InstallWebSelectionToolbarOptions {
 const SELECTION_CHANGE_DEBOUNCE_MS = 40;
 const POINTER_OR_KEY_DEBOUNCE_MS = 10;
 
+const SELECTION_KEYS = new Set([
+  "Shift",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
+
+function isSelectionNavigationKey(event: WebKeyboardEvent): boolean {
+  return event.shiftKey || SELECTION_KEYS.has(event.key);
+}
+
 function readWebGlobals(): WebGlobals | null {
   const scope = globalThis as {
     document?: WebDocument;
@@ -222,9 +238,14 @@ export function installWebSelectionToolbar(
     pointerDownInsideToolbar = false;
     pointerDownActive = true;
     clearPendingTimer();
-    if (toolbar.isVisible()) {
+    if (toolbar.isVisible() && !toolbar.isBusy()) {
       toolbar.hide();
     }
+  };
+
+  const resetPointerState = (): void => {
+    pointerDownActive = false;
+    pointerDownInsideToolbar = false;
   };
 
   const handleMouseUp = (event: WebEvent): void => {
@@ -234,21 +255,18 @@ export function installWebSelectionToolbar(
     const wasInside = pointerDownInsideToolbar || toolbar.containsEventTarget(event);
     pointerDownInsideToolbar = false;
     pointerDownActive = false;
-    if (wasInside || toolbar.getMode() === "editor") {
+    if (wasInside || toolbar.getMode() === "editor" || toolbar.isBusy()) {
       return;
     }
     scheduleEvaluation(POINTER_OR_KEY_DEBOUNCE_MS);
   };
 
   const handleKeyUp = (event: WebEvent): void => {
-    if (disposed || toolbar.getMode() === "editor") {
+    if (disposed || toolbar.getMode() === "editor" || toolbar.isBusy()) {
       return;
     }
     const keyEvent = event as WebKeyboardEvent;
-    if (isImeComposing(keyEvent)) {
-      return;
-    }
-    if (keyEvent.key === "Escape") {
+    if (isImeComposing(keyEvent) || !isSelectionNavigationKey(keyEvent)) {
       return;
     }
     scheduleEvaluation(POINTER_OR_KEY_DEBOUNCE_MS);
@@ -259,7 +277,7 @@ export function installWebSelectionToolbar(
       return;
     }
     const keyEvent = event as WebKeyboardEvent;
-    if (isImeComposing(keyEvent)) {
+    if (isImeComposing(keyEvent) || toolbar.isComposing()) {
       return;
     }
     if (keyEvent.key === "Escape") {
@@ -293,7 +311,11 @@ export function installWebSelectionToolbar(
 
   doc.addEventListener("selectionchange", handleSelectionChange);
   doc.addEventListener("pointerdown", handlePointerDown, true);
-  doc.addEventListener("mouseup", handleMouseUp, true);
+  win.addEventListener("mouseup", handleMouseUp, true);
+  win.addEventListener("pointercancel", resetPointerState, true);
+  win.addEventListener("blur", resetPointerState);
+  doc.addEventListener("dragstart", resetPointerState, true);
+  doc.addEventListener("contextmenu", resetPointerState, true);
   doc.addEventListener("keyup", handleKeyUp, true);
   doc.addEventListener("keydown", handleKeyDown, true);
   doc.addEventListener("scroll", handleScroll, { capture: true, passive: true });
@@ -307,7 +329,11 @@ export function installWebSelectionToolbar(
     clearPendingTimer();
     doc.removeEventListener("selectionchange", handleSelectionChange);
     doc.removeEventListener("pointerdown", handlePointerDown, true);
-    doc.removeEventListener("mouseup", handleMouseUp, true);
+    win.removeEventListener("mouseup", handleMouseUp, true);
+    win.removeEventListener("pointercancel", resetPointerState, true);
+    win.removeEventListener("blur", resetPointerState);
+    doc.removeEventListener("dragstart", resetPointerState, true);
+    doc.removeEventListener("contextmenu", resetPointerState, true);
     doc.removeEventListener("keyup", handleKeyUp, true);
     doc.removeEventListener("keydown", handleKeyDown, true);
     doc.removeEventListener("scroll", handleScroll, { capture: true, passive: true });

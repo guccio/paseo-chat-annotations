@@ -56,6 +56,7 @@ export interface SelectionToolbarController {
   getMode(): ToolbarMode;
   isVisible(): boolean;
   isBusy(): boolean;
+  isComposing(): boolean;
   containsEventTarget(event: WebEvent): boolean;
   showCompact(snapshot: SelectionSnapshot): void;
   reposition(): void;
@@ -176,7 +177,6 @@ const SHADOW_STYLES = `
     line-height: 1.45 !important;
     resize: vertical !important;
     outline: none !important;
-    display: block !important;
   }
 
   .pca-error {
@@ -300,6 +300,7 @@ function resolveToolbarPalette(
   let detectedBg: string | null = null;
   let detectedFg: string | null = null;
   let bgLum: number | null = null;
+  let fgLum: number | null = null;
 
   if (win.getComputedStyle) {
     let cursor: WebElement | null =
@@ -311,6 +312,7 @@ function resolveToolbarPalette(
           const parsedFg = parseRgbColor(style.color);
           if (parsedFg && parsedFg[3] > 0.2) {
             detectedFg = style.color;
+            fgLum = relativeLuminance(parsedFg[0], parsedFg[1], parsedFg[2]);
           }
         }
         if (!detectedBg && style.backgroundColor) {
@@ -332,15 +334,18 @@ function resolveToolbarPalette(
 
   const prefersDark =
     win.matchMedia?.("(prefers-color-scheme: dark)").matches === true;
-  const isDark = bgLum !== null ? bgLum < 0.45 : prefersDark;
+  const isDark =
+    bgLum !== null ? bgLum < 0.45 : fgLum !== null ? fgLum > 0.5 : prefersDark;
 
   if (isDark) {
+    const safeFg =
+      detectedFg && fgLum !== null && fgLum > 0.5 ? detectedFg : "#eceff4";
     return {
       isDark: true,
       surface: "#1f2329",
       surfaceMuted: "#2a2f38",
       border: "rgba(255, 255, 255, 0.14)",
-      foreground: detectedFg ?? "#eceff4",
+      foreground: safeFg,
       muted: "rgba(236, 239, 244, 0.68)",
       accent: "#3b82f6",
       accentForeground: "#ffffff",
@@ -350,12 +355,14 @@ function resolveToolbarPalette(
     };
   }
 
+  const safeFg =
+    detectedFg && fgLum !== null && fgLum < 0.5 ? detectedFg : "#111827";
   return {
     isDark: false,
     surface: "#ffffff",
     surfaceMuted: "#f3f4f6",
     border: "rgba(17, 24, 39, 0.14)",
-    foreground: detectedFg ?? "#111827",
+    foreground: safeFg,
     muted: "rgba(17, 24, 39, 0.62)",
     accent: "#2563eb",
     accentForeground: "#ffffff",
@@ -447,6 +454,9 @@ export function createSelectionToolbar(
   let mode: ToolbarMode = "hidden";
   let currentSnapshot: SelectionSnapshot | null = null;
   let inFlight = false;
+  let sessionId = 0;
+  let imeComposing = false;
+  let lastCompositionEndAt = 0;
   let disposed = false;
   let mounted = false;
 
@@ -611,7 +621,9 @@ export function createSelectionToolbar(
     if (editorAskBtn) {
       editorAskBtn.disabled = inFlight;
     }
-    submitBtn.textContent = inFlight ? t("toolbar.adding") : t("toolbar.add");
+    if (!disposed && mode !== "hidden") {
+      submitBtn.textContent = inFlight ? t("toolbar.adding") : t("toolbar.add");
+    }
   }
 
   function setError(message: string | null): void {
@@ -689,9 +701,11 @@ export function createSelectionToolbar(
   }
 
   function hide(): void {
+    sessionId += 1;
     mode = "hidden";
     currentSnapshot = null;
     inFlight = false;
+    imeComposing = false;
     setError(null);
     textarea.value = "";
     textarea.style.setProperty("display", "none");
@@ -714,6 +728,7 @@ export function createSelectionToolbar(
       return;
     }
     const snapshot = currentSnapshot;
+    const activeSession = sessionId;
     if (snapshot.quote.length > MAX_QUOTE_LENGTH) {
       if (mode !== "editor") {
         openEditor();
@@ -731,12 +746,12 @@ export function createSelectionToolbar(
         snapshot,
         comment: textarea.value.trim(),
       });
-      if (!disposed) {
+      if (!disposed && sessionId === activeSession) {
         hide();
         clearPageSelection();
       }
     } catch (error) {
-      if (!disposed) {
+      if (!disposed && sessionId === activeSession) {
         inFlight = false;
         syncBusyState();
         if (mode !== "editor") {
@@ -750,9 +765,11 @@ export function createSelectionToolbar(
         applyPosition();
       }
     } finally {
-      inFlight = false;
-      if (!disposed && mode !== "hidden") {
-        syncBusyState();
+      if (!disposed && sessionId === activeSession) {
+        inFlight = false;
+        if (mode !== "hidden") {
+          syncBusyState();
+        }
       }
     }
   }
@@ -763,6 +780,7 @@ export function createSelectionToolbar(
       return;
     }
     const snapshot = currentSnapshot;
+    const activeSession = sessionId;
     if (snapshot.quote.length > MAX_QUOTE_LENGTH) {
       if (mode !== "editor") {
         openEditor();
@@ -780,12 +798,12 @@ export function createSelectionToolbar(
         snapshot,
         comment: mode === "editor" ? textarea.value.trim() : "",
       });
-      if (!disposed) {
+      if (!disposed && sessionId === activeSession) {
         hide();
         clearPageSelection();
       }
     } catch (error) {
-      if (!disposed) {
+      if (!disposed && sessionId === activeSession) {
         inFlight = false;
         syncBusyState();
         if (mode !== "editor") {
@@ -799,9 +817,11 @@ export function createSelectionToolbar(
         applyPosition();
       }
     } finally {
-      inFlight = false;
-      if (!disposed && mode !== "hidden") {
-        syncBusyState();
+      if (!disposed && sessionId === activeSession) {
+        inFlight = false;
+        if (mode !== "hidden") {
+          syncBusyState();
+        }
       }
     }
   }
@@ -832,9 +852,20 @@ export function createSelectionToolbar(
     event.stopPropagation();
     void handleAskInNewChat();
   };
+  const onTextareaCompositionStart = (): void => {
+    imeComposing = true;
+  };
+  const onTextareaCompositionEnd = (): void => {
+    imeComposing = false;
+    lastCompositionEndAt = Date.now();
+  };
   const onTextareaKeyDown = (event: WebEvent): void => {
     const keyEvent = event as WebKeyboardEvent;
-    if (isImeComposing(keyEvent)) {
+    if (
+      imeComposing ||
+      isImeComposing(keyEvent) ||
+      Date.now() - lastCompositionEndAt < 50
+    ) {
       return;
     }
     if (keyEvent.key === "Escape") {
@@ -847,6 +878,7 @@ export function createSelectionToolbar(
     }
     if (
       keyEvent.key === "Enter" &&
+      !keyEvent.altKey &&
       (!keyEvent.shiftKey || keyEvent.metaKey || keyEvent.ctrlKey)
     ) {
       keyEvent.preventDefault();
@@ -869,6 +901,8 @@ export function createSelectionToolbar(
     editorAskBtn.addEventListener("mousedown", preventSelectionLoss);
     editorAskBtn.addEventListener("click", onAskClick);
   }
+  textarea.addEventListener("compositionstart", onTextareaCompositionStart);
+  textarea.addEventListener("compositionend", onTextareaCompositionEnd);
   textarea.addEventListener("keydown", onTextareaKeyDown);
 
   return {
@@ -882,6 +916,10 @@ export function createSelectionToolbar(
 
     isBusy(): boolean {
       return inFlight;
+    },
+
+    isComposing(): boolean {
+      return imeComposing || Date.now() - lastCompositionEndAt < 50;
     },
 
     containsEventTarget(event: WebEvent): boolean {
@@ -916,9 +954,11 @@ export function createSelectionToolbar(
       if (disposed || !ensureMounted()) {
         return;
       }
+      sessionId += 1;
       currentSnapshot = snapshot;
       mode = "compact";
       inFlight = false;
+      imeComposing = false;
       setError(null);
       applyPalette(snapshot.target.chatScrollEl);
       syncLabels();
@@ -961,6 +1001,11 @@ export function createSelectionToolbar(
         editorAskBtn.removeEventListener("mousedown", preventSelectionLoss);
         editorAskBtn.removeEventListener("click", onAskClick);
       }
+      textarea.removeEventListener(
+        "compositionstart",
+        onTextareaCompositionStart,
+      );
+      textarea.removeEventListener("compositionend", onTextareaCompositionEnd);
       textarea.removeEventListener("keydown", onTextareaKeyDown);
 
       if (mounted) {
