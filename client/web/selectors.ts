@@ -35,4 +35,6 @@ export const SELECTORS = {
   PLUGIN_TOOLBAR_ROOT_ATTR: "data-paseo-chat-annotations-root",
   PLUGIN_TOOLBAR_ROOT: "[data-paseo-chat-annotations-root]",
   PLUGIN_TOOLBAR_HOST_ATTR: "data-paseo-host-id",
+  /** Co-installed third-party selection bars to avoid overlapping (e.g. better-paseo). */
+  EXTERNAL_SELECTION_BARS: "[data-bcselectionbar]",
 } as const;

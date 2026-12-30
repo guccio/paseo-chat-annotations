@@ -241,7 +241,7 @@ export function installWebSelectionToolbar(
     pointerDownInsideToolbar = false;
     pointerDownActive = true;
     clearPendingTimer();
-    if (toolbar.isVisible() && !toolbar.isBusy()) {
+    if (toolbar.isVisible() && !toolbar.isBusy() && !toolbar.hasDraft()) {
       toolbar.hide();
     }
   };

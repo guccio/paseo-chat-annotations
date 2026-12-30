@@ -87,6 +87,8 @@ export interface WebNode extends WebEventTarget {
 export interface WebStyleDeclaration {
   readonly backgroundColor: string;
   readonly color: string;
+  readonly display?: string;
+  readonly opacity?: string;
   readonly visibility?: string;
   setProperty(name: string, value: string): void;
   cssText: string;

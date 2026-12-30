@@ -57,6 +57,7 @@ export interface SelectionToolbarController {
   isVisible(): boolean;
   isBusy(): boolean;
   isComposing(): boolean;
+  hasDraft(): boolean;
   containsEventTarget(event: WebEvent): boolean;
   showCompact(snapshot: SelectionSnapshot): void;
   reposition(): void;
@@ -379,12 +380,63 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+function rectsOverlap(
+  a: { left: number; top: number; right: number; bottom: number },
+  b: { left: number; top: number; right: number; bottom: number },
+): boolean {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+function readExternalSelectionBarRects(
+  doc: WebDocument,
+  win: WebWindow,
+  ownHost: WebElement,
+): WebDOMRect[] {
+  const body = doc.body;
+  if (!body) {
+    return [];
+  }
+  const rects: WebDOMRect[] = [];
+  let matches: ArrayLike<WebElement>;
+  try {
+    matches = body.querySelectorAll(SELECTORS.EXTERNAL_SELECTION_BARS);
+  } catch {
+    return [];
+  }
+  for (let i = 0; i < matches.length; i += 1) {
+    const el = matches[i];
+    if (!el || el === ownHost) {
+      continue;
+    }
+    if (win.getComputedStyle) {
+      try {
+        const style = win.getComputedStyle(el);
+        if (
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          style.opacity === "0"
+        ) {
+          continue;
+        }
+      } catch {
+        // Ignore computed style errors and rely on bounding rect below.
+      }
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      rects.push(rect);
+    }
+  }
+  return rects;
+}
+
 function computePosition(
   anchorRect: WebDOMRect,
   mode: ToolbarMode,
   panelWidth: number,
   panelHeight: number,
   win: WebWindow,
+  externalBars: readonly WebDOMRect[] = [],
 ): { top: number; left: number } {
   const vw = Math.max(0, win.innerWidth);
   const vh = Math.max(0, win.innerHeight);
@@ -409,27 +461,52 @@ function computePosition(
     VIEWPORT_MARGIN_PX,
     vw - width - VIEWPORT_MARGIN_PX,
   );
+  const right = left + width;
+
+  // Prefer BELOW the selection in both compact and editor modes so we naturally
+  // stay clear of above-selection toolbars (such as better-paseo's selection bar).
+  const belowTop = anchorRect.bottom + ANCHOR_GAP_PX;
+  const aboveTop = anchorRect.top - height - ANCHOR_GAP_PX;
+
+  const fitsViewport = (candidateTop: number): boolean =>
+    candidateTop >= VIEWPORT_MARGIN_PX &&
+    candidateTop + height + VIEWPORT_MARGIN_PX <= vh;
+
+  const collidesExternal = (candidateTop: number): WebDOMRect[] =>
+    externalBars.filter((bar) =>
+      rectsOverlap(
+        { left, top: candidateTop, right, bottom: candidateTop + height },
+        bar,
+      ),
+    );
 
   let top: number;
-  if (mode === "editor") {
-    const belowTop = anchorRect.bottom + ANCHOR_GAP_PX;
-    const aboveTop = anchorRect.top - height - ANCHOR_GAP_PX;
-    if (belowTop + height + VIEWPORT_MARGIN_PX <= vh) {
-      top = belowTop;
-    } else if (aboveTop >= VIEWPORT_MARGIN_PX) {
-      top = aboveTop;
-    } else {
-      top = clamp(belowTop, VIEWPORT_MARGIN_PX, vh - height - VIEWPORT_MARGIN_PX);
-    }
+  if (fitsViewport(belowTop)) {
+    top = belowTop;
+  } else if (fitsViewport(aboveTop)) {
+    top = aboveTop;
   } else {
-    const aboveTop = anchorRect.top - height - ANCHOR_GAP_PX;
-    const belowTop = anchorRect.bottom + ANCHOR_GAP_PX;
-    if (aboveTop >= VIEWPORT_MARGIN_PX) {
-      top = aboveTop;
-    } else if (belowTop + height + VIEWPORT_MARGIN_PX <= vh) {
-      top = belowTop;
-    } else {
-      top = clamp(aboveTop, VIEWPORT_MARGIN_PX, vh - height - VIEWPORT_MARGIN_PX);
+    top = clamp(belowTop, VIEWPORT_MARGIN_PX, vh - height - VIEWPORT_MARGIN_PX);
+  }
+
+  // If the chosen spot overlaps a visible co-installed selection bar (e.g., when
+  // near the bottom edge and flipping above the selection), pick a non-overlapping
+  // vertical offset cleanly stacked outside the external bar.
+  const initialCollisions = collidesExternal(top);
+  if (initialCollisions.length > 0) {
+    const minBarTop = Math.min(...initialCollisions.map((bar) => bar.top));
+    const maxBarBottom = Math.max(...initialCollisions.map((bar) => bar.bottom));
+    const candidates = [
+      belowTop,
+      aboveTop,
+      maxBarBottom + ANCHOR_GAP_PX,
+      minBarTop - height - ANCHOR_GAP_PX,
+    ];
+    for (const candidate of candidates) {
+      if (fitsViewport(candidate) && collidesExternal(candidate).length === 0) {
+        top = candidate;
+        break;
+      }
     }
   }
 
@@ -651,12 +728,14 @@ export function createSelectionToolbar(
     }
 
     const rect = panel.getBoundingClientRect();
+    const externalBars = readExternalSelectionBarRects(doc, win, host);
     const pos = computePosition(
       currentSnapshot.anchorRect,
       mode,
       rect.width,
       rect.height,
       win,
+      externalBars,
     );
     panel.style.setProperty("top", `${pos.top}px`);
     panel.style.setProperty("left", `${pos.left}px`);
@@ -920,6 +999,10 @@ export function createSelectionToolbar(
 
     isComposing(): boolean {
       return imeComposing || Date.now() - lastCompositionEndAt < 50;
+    },
+
+    hasDraft(): boolean {
+      return mode === "editor" && textarea.value.trim().length > 0;
     },
 
     containsEventTarget(event: WebEvent): boolean {
