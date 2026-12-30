@@ -4,6 +4,7 @@ import { AnnotationStore } from "./client/annotation-store";
 import { ComposerSyncController } from "./client/composer-sync";
 import { messages } from "./client/messages";
 import { createAnnotationsPill } from "./client/pill";
+import { installWebSelectionToolbar } from "./client/web";
 import { annotationsSearchRpc } from "./shared/rpc";
 import { ATTACHMENT_SOURCE_ID } from "./shared/types";
 
@@ -50,6 +51,14 @@ export default function contribute(client: PluginClientContext) {
     Component: AnnotationsPill,
   });
 
+  const removeWebSelectionToolbar = installWebSelectionToolbar({
+    client,
+    agentDirectory,
+    onAddAnnotation: async (input) => {
+      await annotationStore.add(input);
+    },
+  });
+
   let lastHostId: string | null = agentDirectory.getHostId();
   const unsubscribeDirectory = agentDirectory.subscribe(() => {
     const nextHostId = agentDirectory.getHostId();
@@ -74,6 +83,7 @@ export default function contribute(client: PluginClientContext) {
 
   return () => {
     disposed = true;
+    removeWebSelectionToolbar();
     removeComposerPill();
     unsubscribeDirectory();
     composerSync.dispose();

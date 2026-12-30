@@ -32,5 +32,23 @@
       "insertFailed": "Failed to insert annotations: {{message}}",
       "composerUnavailable": "Composer is unavailable for this chat."
     }
+  },
+  "toolbar": {
+    "ariaLabel": "Chat annotation actions",
+    "comment": "Comment",
+    "askInNewChat": "Ask in new chat",
+    "quoteLabel": "Quote",
+    "commentPlaceholder": "Add a comment (Enter to add, Shift+Enter for new line)...",
+    "commentAccessibilityLabel": "Annotation comment",
+    "add": "Add",
+    "adding": "Adding...",
+    "cancel": "Cancel",
+    "roleAssistant": "Assistant",
+    "roleUser": "User",
+    "roleUnknown": "Message",
+    "errors": {
+      "addFailed": "Failed to add annotation: {{message}}",
+      "quoteTooLong": "Selected text exceeds the maximum length ({{max}} characters)."
+    }
   }
 }
