@@ -1,6 +1,6 @@
 # Phased Development & Review Plan (Finalized in Stage 0)
 
-Last updated: `2026-12-29` (Stage 3 reviewed & accepted).
+Last updated: `2026-12-30` (Stage 3 reviewed & accepted; Stage 8A adopted; workflow prompt ping-pong handoff added).
 
 ## 1. Collaboration Contract (Fast Execution + Flagship Review)
 
@@ -267,7 +267,7 @@ Last updated: `2026-12-29` (Stage 3 reviewed & accepted).
 
 ## 4. Reusable Prompt Templates & Structured Commit Handoff
 
-Use these templates across execution (fast model) and review (flagship model) conversations so structured handoff metadata lives directly in Git commit messages without manual copy-paste relay.
+Use these templates across execution (fast model) and review (flagship model) conversations so structured handoff metadata lives directly in Git commit messages and each side automatically emits the copy-pasteable next prompt (ping-pong handoff: Executor → Review Prompt → Reviewer → Next Stage Execution Prompt).
 
 ### 通用执行提示词模板（快速模型）
 
@@ -282,12 +282,13 @@ Use these templates across execution (fast model) and review (flagship model) co
   - Verified: <逐条列出已跑命令与结果>
   - Unverified: <列出未验证项，例如 GUI 目视检查；若无则写 none>
   - Handoff / Deviations: <列出与计划的偏差、临时权衡或 Stage N+1 衔接点；若无则写 none>
+- 推送完成后，在回复末尾按 docs/02-phased-plan-and-workflow.md 第 4 节的「通用评审提示词模板」，填入 Stage <N> 与本次提交的 short commit hash，直接输出一段可复制粘贴给旗舰模型的评审提示词。
 ```
 
 ### 通用评审提示词模板（旗舰模型）
 
 ```markdown
-你是本仓库（paseo-chat-annotations）的旗舰评审者，现在只验收 Stage <N>。
+你是本仓库（paseo-chat-annotations）的旗舰评审者，现在只验收 Stage <N>（commit <commit-hash>）。
 
 请按以下顺序完成评审：
 1. 阅读 AGENTS.md、docs/01-official-api-and-architecture.md 和 docs/02-phased-plan-and-workflow.md 中的 Stage <N> 规范。
@@ -295,5 +296,5 @@ Use these templates across execution (fast model) and review (flagship model) co
 3. 严格核查：文件白名单、禁止事项、架构护栏（无 bundle 抓取、无 __reactFiber$、无 data-composer-input、tsconfig 无 "DOM"、RPC 显式 permissions、多 Host 隔离禁 module-level 单例、跨端安全、异步/快照竞态）。
 4. 亲自重跑 Stage <N> 全部客观验收命令，不轻信口头汇报；对于 Unverified 中的 GUI 检查项，若无法自动化验证，请明确列出需要我肉眼确认的清单。
 5. 小问题直接修复并立即 commit + push 到 origin/main；验收通过后更新 docs/02-phased-plan-and-workflow.md 状态表并 push。
-6. 最后直接给我一段可复制粘贴给快速模型执行的「Stage <N+1> 执行提示词」（保留 commit message 结构化交接块要求，并补充本轮评审发现的注意事项）。
+6. 最后直接给我一段可复制粘贴给快速模型执行的「Stage <N+1> 执行提示词」（必须保留：① git commit message 结构化交接块要求；② 执行者推送后直接输出带 commit hash 的 Stage <N+1> 评审提示词的要求；③ 本轮评审发现的注意事项）。
 ```
